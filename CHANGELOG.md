@@ -18,8 +18,11 @@ Repository and packaging:
 Testing:
 - First run on a real Windows host (Windows 10 22H2): the Go test suites,
   inbound/outbound SMTP enforcement, allowlist, schedule and file-watch reload
-  all pass (`docs/test-results/windows-10-host-nonelevated.txt`). The service
-  install section needs elevation and runs in CI.
+  all pass (`docs/test-results/windows-10-host-nonelevated.txt`).
+- First CI run (GitHub Actions): the Windows service install, start, stop and
+  uninstall pass on real Windows Server 2022 and 2025 (22/22 each), and the
+  Ubuntu 22.04/24.04 Postfix+Dovecot (23/23) and GTK panel (25/25) suites
+  pass.
 - Fixed `test/integration/windows.ps1`: Windows PowerShell 5.1 split the
   unquoted `-test.count=1`, so the test binaries never ran.
 - The panel's unit tests now run on Windows too: the XDG search test is

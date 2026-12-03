@@ -401,11 +401,15 @@ Wine run only, the Windows binaries were built with a toolchain copy that
 ignores that one error. Release binaries use the stock toolchain, and real
 Windows supports the option.
 
+CI (`.github/workflows/ci.yml`, GitHub Actions) runs on every push. As of
+0.2.0-beta.1 it passes on:
+- **Windows Server 2022 and 2025:** `windows.ps1` elevated, including service
+  install, start, PQC mail through the service, stop and uninstall (22/22 each).
+- **Ubuntu 22.04 and 24.04:** the Go tests, the race detector, the panel's
+  unit tests, real Postfix + Dovecot (23/23), and the GTK panel under Xvfb
+  (25/25).
+
 Not tested:
-- **The Windows service on a real host.** It was only tested under Wine.
-  The real-host run above wasn't elevated. The `windows-2022`/`windows-2025`
-  jobs in `.github/workflows/ci.yml` run `windows.ps1` elevated, service
-  section included.
 - **Real Prosody, OpenLDAP and strongSwan.** The XMPP, LDAP and IKEv2 adapters
   were tested against protocol-accurate fakes and real Go TLS clients, not those
   daemons.
