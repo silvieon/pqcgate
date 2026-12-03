@@ -6,12 +6,12 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/silvieon/pqcgate/releases/download/v0.2.0-beta.2/pqcgate-0.2.0-beta.2-windows-amd64.zip",
-      "hash": "3e946ad8ca0bfa4c519a8c4c43839a89d9c7dca72289468762aa12996d704529",
+      "hash": "5a736f506f1b466b519e8cb74f69afbe204a7771e00a5f7926e4865233d92061",
       "extract_dir": "pqcgate-0.2.0-beta.2-windows-amd64"
     },
     "arm64": {
       "url": "https://github.com/silvieon/pqcgate/releases/download/v0.2.0-beta.2/pqcgate-0.2.0-beta.2-windows-arm64.zip",
-      "hash": "f320353587d41567d73279a338aec43e4a61b20294a9d5a9da2e77d68bb8dbc9",
+      "hash": "c7ef1b5a7c9f8c8ff63ad483c1667da06e60d38b7270c0c254cc4ab9d22ff392",
       "extract_dir": "pqcgate-0.2.0-beta.2-windows-arm64"
     }
   },
