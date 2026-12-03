@@ -115,20 +115,14 @@ func (g *Gateway) Start() error {
 		return err
 	}
 	for _, l := range cfg.Listeners {
-		ln, err := net.Listen("tcp", l.Listen)
+		udp := l.Protocol == "dns" || l.Protocol == "kerberos"
+		ln, pc, err := listenPair(l.Listen, udp)
 		if err != nil {
 			g.Close()
 			return fmt.Errorf("listener %s: %w", l.Name, err)
 		}
-		rl := &listener{name: l.Name, ln: ln}
-		if l.Protocol == "dns" || l.Protocol == "kerberos" {
-			pc, err := net.ListenPacket("udp", ln.Addr().String())
-			if err != nil {
-				ln.Close()
-				g.Close()
-				return fmt.Errorf("listener %s (udp): %w", l.Name, err)
-			}
-			rl.pc = pc
+		rl := &listener{name: l.Name, ln: ln, pc: pc}
+		if udp {
 			g.wg.Add(1)
 			go g.udpLoop(rl, l.Protocol)
 		}
@@ -504,4 +498,32 @@ func readLine(r *bufio.Reader, max int) (string, error) {
 func writeLine(w io.Writer, line string) error {
 	_, err := io.WriteString(w, line+"\r\n")
 	return err
+}
+
+// listenPair opens the TCP listener and, for UDP protocols, a UDP socket on
+// the same port. With port 0 the kernel picks the TCP port, which may be
+// unavailable for UDP (on Windows, reserved port ranges differ per
+// protocol), so that case retries with a fresh port.
+func listenPair(addr string, udp bool) (net.Listener, net.PacketConn, error) {
+	_, port, _ := net.SplitHostPort(addr)
+	tries := 1
+	if port == "0" && udp {
+		tries = 20
+	}
+	var err error
+	for i := 0; i < tries; i++ {
+		var ln net.Listener
+		if ln, err = net.Listen("tcp", addr); err != nil {
+			return nil, nil, err
+		}
+		if !udp {
+			return ln, nil, nil
+		}
+		var pc net.PacketConn
+		if pc, err = net.ListenPacket("udp", ln.Addr().String()); err == nil {
+			return ln, pc, nil
+		}
+		ln.Close()
+	}
+	return nil, nil, fmt.Errorf("udp: %w", err)
 }

@@ -15,11 +15,7 @@ import (
 )
 
 func fakeResolver(t *testing.T) string {
-	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ln, err := net.Listen("tcp", pc.LocalAddr().String())
+	ln, pc, err := listenPair("127.0.0.1:0", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,13 +106,9 @@ listeners: [{name: dns, protocol: dns, listen: "127.0.0.1:0", backend: %q}]
 func fakeKDC(t *testing.T) (string, *backendLog) {
 	rec := &backendLog{}
 	reply := krb.Enc(1, true, 11, krb.Enc(0, true, 16, krb.Enc(2, true, 0, krb.Int(5))))
-	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	ln, pc, err := listenPair("127.0.0.1:0", true)
 	if err != nil {
-		t.Fatalf("fake KDC udp: %v", err)
-	}
-	ln, err := net.Listen("tcp", pc.LocalAddr().String())
-	if err != nil {
-		t.Fatalf("fake KDC tcp: %v", err)
+		t.Fatalf("fake KDC: %v", err)
 	}
 	t.Cleanup(func() { pc.Close(); ln.Close() })
 	go func() {

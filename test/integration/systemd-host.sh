@@ -44,10 +44,12 @@ systemctl is-active --quiet pqcgate && bad "service started on fresh install" ||
 setup_config $cfg
 systemctl enable --now pqcgate >/dev/null 2>&1
 systemctl is-active --quiet pqcgate && ok "systemctl enable --now: active" || bad "not active: $(journalctl -u pqcgate -n 10 --no-pager)"
-# Read the real UID: /proc/PID itself is root-owned when the process gained capabilities at exec.
-u=$(awk '/^Uid:/{print $2}' "/proc/$(systemctl show -p MainPID --value pqcgate)/status")
-[ "$u" = "$(id -u pqcgate)" ] && ok "runs as user pqcgate (uid $u)" || bad "runs as uid '$u'"
 mailcheck ".deb service"
+# Checked after mail went through, so the process is past systemd's pre-exec (still root) stage.
+# Read the real UID from status: /proc/PID itself is root-owned once the process gained capabilities at exec.
+mp=$(systemctl show -p MainPID --value pqcgate)
+u=$(awk '/^Uid:/{print $2}' "/proc/$mp/status"); n=$(cat "/proc/$mp/comm")
+[ "$u" = "$(id -u pqcgate)" ] && [ "$n" = pqcgate ] && ok "the serving process ($n) runs as user pqcgate (uid $u)" || bad "serving process $n runs as uid '$u'"
 pid=$(systemctl show -p MainPID --value pqcgate)
 systemctl reload pqcgate; sleep 1
 [ "$(systemctl show -p MainPID --value pqcgate)" = "$pid" ] && systemctl is-active --quiet pqcgate && ok "systemctl reload (SIGHUP) keeps it running" || bad "reload"
