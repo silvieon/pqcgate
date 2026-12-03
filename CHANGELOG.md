@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.2.0-beta.2 (2026-12-03)
+
+Installation is now done by scripts and packages.
+
+- **Packages:** `.deb`, `.rpm` and `.apk` for amd64 and arm64. They create a
+  `pqcgate` system account, install the systemd unit (OpenRC on Alpine),
+  install `/etc/pqcgate/pqcgate.yaml` as a config file that's never
+  overwritten, and create `/var/log/pqcgate`. Nothing is enabled or started
+  on a fresh install. On upgrade, a running gateway is restarted. Removing the
+  package stops and disables the service.
+- **`install.sh`** in the Linux archives does the same on any distro
+  (systemd, OpenRC or neither). Options: `--start`, `--config`, `--prefix`,
+  `--uninstall [--purge]`.
+- **`install.ps1`** in the Windows archives installs to Program Files and
+  adds it to PATH. It writes a Windows-path example config to ProgramData,
+  restricts that folder to Administrators and SYSTEM, and registers the
+  service (Manual until started with `-Start`). It also upgrades in place and
+  uninstalls (`-Uninstall [-Purge]`).
+- **Scoop manifest:** `packaging/scoop/pqcgate.json`.
+- OpenRC service script `deploy/pqcgate.openrc`.
+- `pqcadv` is no longer installed by any route; it ships in the archives only.
+- `pqcgate version` reports the module version for `go install` builds and
+  the git version for checkout builds.
+- CI builds the release on Linux and Windows. It installs the packages and
+  `install.sh` in Debian 12/13, Ubuntu 22.04/24.04, Fedora 42, Rocky 9 and
+  Alpine 3.22 containers. On a real systemd host it runs the service as
+  `pqcgate` on port 25 (from the `.deb` and from `install.sh`), checks mail,
+  reload, upgrade and purge. It also runs `install.ps1` end to end on
+  Windows Server 2022 and 2025.
+
 ## 0.2.0-beta.1 (2026-12-03)
 
 The first public release. Feature-wise it is 0.2.0, released as a beta
@@ -9,9 +39,8 @@ Repository and packaging:
 - The Go module path is now `github.com/silvieon/pqcgate`, so
   `go install github.com/silvieon/pqcgate/cmd/pqcgate@...` works.
 - Released under the Apache License 2.0.
-- The version is set at build time (`-X main.version=...`), and plain builds
-  report `0.2.0-dev`. `scripts/build-release.sh` builds the release archives
-  and `SHA256SUMS`.
+- The version is set at build time (`-X main.version=...`).
+  `scripts/build-release.sh` builds the release archives and `SHA256SUMS`.
 - Test logs and screenshots moved to `docs/test-results/`, and developer notes
   to `docs/DEVELOPMENT.md`.
 

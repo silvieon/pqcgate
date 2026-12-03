@@ -7,11 +7,14 @@ jobs:
         os: [ubuntu-24.04, ubuntu-22.04, windows-2022, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with: {go-version: '1.26.x'}
       - run: go vet ./...
       - run: go test -count=1 ./...
+      - name: Release build (archives, .deb/.rpm/.apk, SHA256SUMS)
+        shell: bash
+        run: bash scripts/build-release.sh 0.0.0-ci.${{ github.run_number }} "$RUNNER_TEMP/dist"
       - name: Race detector (logx, gateway)
         if: runner.os == 'Linux'
         run: CGO_ENABLED=1 go test -race -count=1 ./internal/logx ./internal/gateway
@@ -32,6 +35,14 @@ jobs:
           go run ./test/gencert $d
           Copy-Item test/integration/windows.ps1 $d
           & $d\windows.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Windows install.ps1 (install, start, upgrade, uninstall)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP\pqc"
+          $zip = (Get-ChildItem "$env:RUNNER_TEMP\dist\*-windows-amd64.zip").FullName
+          & test/integration/install-windows.ps1 -Zip $zip -Pqctest $d\pqctest.exe -Certs $d
       - name: Ubuntu integration (real Postfix + Dovecot)
         if: runner.os == 'Linux'
         run: |
@@ -40,6 +51,19 @@ jobs:
           CGO_ENABLED=0 go build -o $d/pqctest ./test/pqctest
           cp -r deploy test/integration/ubuntu.sh $d/
           docker run --rm -v $d:/opt/pqc:ro ${{ matrix.os == 'ubuntu-22.04' && 'ubuntu:22.04' || 'ubuntu:24.04' }} bash -c "apt-get update -qq && bash /opt/pqc/ubuntu.sh"
+      - name: Install on a real systemd host (.deb and install.sh)
+        if: runner.os == 'Linux'
+        run: |
+          d=$RUNNER_TEMP/pqc; go run ./test/gencert $d
+          sudo bash test/integration/systemd-host.sh "$RUNNER_TEMP/dist" "$d/pqctest" "$d"
+      - name: Packages and install.sh in distro containers
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          rc=0
+          for img in debian:12 debian:13 ubuntu:22.04 ubuntu:24.04 fedora:42 rockylinux:9 alpine:3.22; do
+            docker run --rm -v "$RUNNER_TEMP/dist:/pkgs:ro" -v "$PWD/test/integration:/t:ro" $img sh /t/packages.sh || rc=1
+          done
+          exit $rc
       - name: GTK panel, XDG config and log reduction (Xvfb)
         if: runner.os == 'Linux'
         run: |
@@ -49,6 +73,6 @@ jobs:
           go run ./test/gencert $d
           cp -r ui test/integration/ui-gtk.sh $d/
           docker run --rm -v $d:/opt/pqc:ro -v $d/out:/out ${{ matrix.os == 'ubuntu-22.04' && 'ubuntu:22.04' || 'ubuntu:24.04' }} bash -c "apt-get update -qq && bash /opt/pqc/ui-gtk.sh"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: runner.os == 'Linux' && always()
         with: {name: 'ui-screenshots-${{ matrix.os }}', path: '${{ runner.temp }}/pqcui/out'}

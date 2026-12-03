@@ -1,0 +1,67 @@
+# nfpm config for the .deb, .rpm and .apk packages. Used by scripts/build-release.sh,
+# which fills in VERSION, GOARCH and STAGE (a folder with the linux binary and the
+# systemd unit rewritten for /usr/bin). Paths are relative to the repo root.
+name: pqcgate
+arch: ${GOARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+umask: 0o022             # file modes from a Windows build host would otherwise be group-writable
+section: net
+priority: optional
+maintainer: silvieon <silvieon@proton.me>
+vendor: silvieon
+homepage: https://github.com/silvieon/pqcgate
+license: Apache-2.0
+description: |
+  Gateway that refuses sessions not on a post-quantum channel.
+  pqcgate sits in front of SMTP, IMAP, POP3, XMPP, LDAP, implicit TLS, DNS
+  (DNSSEC) and Kerberos and only lets sessions through that end up on TLS 1.3
+  with a hybrid ML-KEM key exchange, with per-protocol switches, an
+  allowlist, schedules and one JSON event log.
+
+contents:
+  - src: ${STAGE}/pqcgate
+    dst: /usr/bin/pqcgate
+    file_info: {mode: 0755}
+
+  - src: ${STAGE}/pqcgate.service
+    dst: /usr/lib/systemd/system/pqcgate.service
+    file_info: {mode: 0644}
+    packager: deb
+  - src: ${STAGE}/pqcgate.service
+    dst: /usr/lib/systemd/system/pqcgate.service
+    file_info: {mode: 0644}
+    packager: rpm
+  - src: deploy/pqcgate.openrc
+    dst: /etc/init.d/pqcgate
+    file_info: {mode: 0755}
+    packager: apk
+
+  - src: deploy/pqcgate.example.yaml
+    dst: /etc/pqcgate/pqcgate.yaml
+    type: config|noreplace
+    file_info: {mode: 0640}
+
+  - src: deploy/
+    dst: /usr/share/doc/pqcgate/examples/
+    type: tree
+  - src: README.md
+    dst: /usr/share/doc/pqcgate/README.md
+  - src: CHANGELOG.md
+    dst: /usr/share/doc/pqcgate/CHANGELOG.md
+  - src: LICENSE
+    dst: /usr/share/doc/pqcgate/LICENSE
+
+scripts:
+  preinstall: packaging/linux/preinstall.sh
+  postinstall: packaging/linux/postinstall.sh
+  preremove: packaging/linux/preremove.sh
+  postremove: packaging/linux/postremove.sh
+
+apk:
+  scripts:
+    postupgrade: packaging/linux/postupgrade-apk.sh
+
+rpm:
+  group: System Environment/Daemons

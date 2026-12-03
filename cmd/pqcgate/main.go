@@ -26,7 +26,6 @@ import (
 	"github.com/silvieon/pqcgate/internal/probe"
 )
 
-var version = "0.2.0-dev" // set at release time with -ldflags "-X main.version=..."
 
 func usage() {
 	fmt.Fprint(os.Stderr, `pqcgate: require post-quantum (hybrid ML-KEM) channels for SMTP, IMAP, POP3, XMPP, LDAP and more

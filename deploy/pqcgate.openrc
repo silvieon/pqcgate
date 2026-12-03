@@ -1,0 +1,31 @@
+#!/sbin/openrc-run
+# OpenRC service (Alpine). Installed as /etc/init.d/pqcgate.
+name="pqcgate"
+description="PQC Gate: refuse sessions that are not on a post-quantum channel"
+: "${PQCGATE_BIN:=/usr/bin/pqcgate}"
+: "${PQCGATE_CONFIG:=/etc/pqcgate/pqcgate.yaml}"
+command="$PQCGATE_BIN"
+command_args="run -c $PQCGATE_CONFIG"
+command_user="pqcgate:pqcgate"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+capabilities="^cap_net_bind_service"
+output_log="/var/log/pqcgate/service.log"
+error_log="/var/log/pqcgate/service.log"
+extra_started_commands="reload"
+
+depend() {
+	need net
+	before postfix dovecot
+}
+
+start_pre() {
+	checkpath -d -m 0750 -o pqcgate:pqcgate /var/log/pqcgate
+	"$command" check -c "$PQCGATE_CONFIG" >/dev/null
+}
+
+reload() {
+	ebegin "Reloading $name"
+	start-stop-daemon --signal HUP --pidfile "$pidfile"
+	eend $?
+}

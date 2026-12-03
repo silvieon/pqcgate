@@ -6,7 +6,7 @@ STARTTLS-family protocols, DNS (DNSSEC) and Kerberos, with one shared policy ove
 all of them: per-protocol switches, an opt-in global switch, a domain/IP
 allowlist, schedules driven by the system clock, and one JSON event log.
 
-> **Status: beta (`v0.2.0-beta.1`).** It has been tested against real Postfix,
+> **Status: beta (`v0.2.0-beta.2`).** It has been tested against real Postfix,
 > Dovecot, BIND, Unbound and MIT Kerberos, and the attack bench passes. It has
 > not yet been run against real Prosody, OpenLDAP or strongSwan, and its arm64
 > builds have never been run (see [Testing](#testing)). Start every switch in
@@ -15,15 +15,66 @@ allowlist, schedules driven by the system clock, and one JSON event log.
 Single static Go binary for Linux and Windows (the optional panel is Python + GTK 4). No OpenSSL dependency: TLS,
 including the hybrid ML-KEM groups, comes from Go 1.26's `crypto/tls`.
 
-## Get it
+## Install
 
-- **Binaries:** download from
-  [Releases](https://github.com/silvieon/pqcgate/releases) (linux and
-  windows, amd64 and arm64) and check them against `SHA256SUMS`.
-- **From source** (Go 1.26 or newer):
-  `go install github.com/silvieon/pqcgate/cmd/pqcgate@latest`
-- What changed in each version: [CHANGELOG.md](CHANGELOG.md). How to build and
-  test: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Every route below sets up the service, the `pqcgate` account and an example
+config at `/etc/pqcgate/pqcgate.yaml` (Windows: `C:\ProgramData\pqcgate\pqcgate.yaml`).
+It never overwrites a config you've edited, and it **doesn't start the
+gateway** until you've edited the config. All files are on the
+[Releases](https://github.com/silvieon/pqcgate/releases) page; check them
+against `SHA256SUMS`.
+
+**Debian / Ubuntu** (`.deb`, amd64 or arm64)
+
+```sh
+sudo apt install ./pqcgate_0.2.0~beta.2_amd64.deb
+```
+
+**Fedora / RHEL / Rocky** (`.rpm`)
+
+```sh
+sudo dnf install ./pqcgate-0.2.0~beta.2-1.x86_64.rpm
+```
+
+**Alpine** (`.apk`, OpenRC service; the package isn't signed)
+
+```sh
+sudo apk add --allow-untrusted ./pqcgate_0.2.0_beta.2_x86_64.apk
+```
+
+**Any other Linux** (systemd, OpenRC, or no init system), from the `.tar.gz`
+
+```sh
+tar xzf pqcgate-0.2.0-beta.2-linux-amd64.tar.gz && cd pqcgate-0.2.0-beta.2-linux-amd64
+sudo ./install.sh                # options: --start, --config FILE, --prefix DIR, --uninstall [--purge]
+```
+
+**Windows** (service), from the `.zip`, in an elevated PowerShell
+
+```powershell
+Expand-Archive pqcgate-0.2.0-beta.2-windows-amd64.zip .; cd pqcgate-0.2.0-beta.2-windows-amd64
+powershell -ExecutionPolicy Bypass -File .\install.ps1     # options: -Start, -Config FILE, -Uninstall [-Purge]
+```
+
+**Windows with Scoop** (CLI on PATH; then `pqcgate service install` as admin)
+
+```powershell
+scoop install https://raw.githubusercontent.com/silvieon/pqcgate/main/packaging/scoop/pqcgate.json
+```
+
+**From source** (Go 1.26 or newer; binary only):
+`go install github.com/silvieon/pqcgate/cmd/pqcgate@latest`
+
+Then edit the config, run `pqcgate check -c <config>`, and start the service
+(`systemctl enable --now pqcgate`, `rc-update add pqcgate && rc-service pqcgate start`,
+or `Start-Service pqcgate`). To remove it, use the package manager,
+`install.sh --uninstall`, or `install.ps1 -Uninstall`. Add `--purge` /
+`-Purge` to also delete the config and logs.
+
+The `pqcadv` attack tool is in the archives only, never installed.
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md). How to build and
+test: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## What "PQC-secured" means here, and what the switch can and cannot see
 
@@ -301,18 +352,19 @@ theme. Screenshots are in `docs/test-results/ui-screenshots/`.
 To edit `/etc/pqcgate/pqcgate.yaml`, run the panel as a user who can write it.
 A gateway run per user from `~/.config/pqcgate/` needs no root.
 
-## Install (Linux, Postfix + Dovecot)
+## Deploying in front of Postfix + Dovecot (Linux)
 
-1. Copy `pqcgate` to `/usr/local/bin`, the config to `/etc/pqcgate/pqcgate.yaml`
-   (start from `deploy/pqcgate.example.yaml`), and the systemd unit
-   `deploy/pqcgate.service`.
+1. Install pqcgate (see [Install](#install)) and edit
+   `/etc/pqcgate/pqcgate.yaml`. Packaged installs also put the snippets below
+   under `/usr/share/doc/pqcgate/examples/`.
 2. Postfix: apply `deploy/postfix/*.snippet`. smtpd moves to 127.0.0.1:2525
    with `smtpd_upstream_proxy_protocol=haproxy`, and outbound mail goes to the
    gateway with `pqcgate_destination_recipient_limit = 1`.
 3. Dovecot: copy `deploy/dovecot/99-pqcgate.conf` (loopback listeners with
    `haproxy = yes`).
 4. Run `pqcgate check -c /etc/pqcgate/pqcgate.yaml`, then
-   `systemctl enable --now pqcgate`.
+   `systemctl enable --now pqcgate` (or `sudo ./install.sh --start` from the
+   archive).
 5. Start with every switch on `report`. After a week, run
    `pqcgate report -log /var/log/pqcgate/events.jsonl` to see who would break.
 
@@ -321,13 +373,22 @@ gateway notices the change within 15 seconds, which is the only reload method on
 Windows. Switch, allowlist, schedule, group and certificate changes apply
 straight away. Changed listen addresses need a restart.
 
-## Install (Windows)
+## Windows service
+
+`install.ps1` (see [Install](#install)) copies `pqcgate.exe` to
+`C:\Program Files\pqcgate` and puts it on PATH. It writes the example config
+to `C:\ProgramData\pqcgate\pqcgate.yaml` with Windows paths, and limits
+that folder to Administrators and SYSTEM, because the service runs as
+LocalSystem. It then registers the `pqcgate` service. The service stays
+**Manual** until you start it with `-Start`, after which it's Automatic.
+Rerunning the script upgrades in place: it stops the service, replaces the
+binary, keeps the config, and restarts the service if it was running.
+
+Without the script, the service is the binary's own subcommand (elevated):
 
 ```powershell
-mkdir C:\ProgramData\pqcgate; copy pqcgate.yaml C:\ProgramData\pqcgate\
-.\pqcgate.exe check -c C:\ProgramData\pqcgate\pqcgate.yaml
-.\pqcgate.exe service install -c C:\ProgramData\pqcgate\pqcgate.yaml   # elevated
-.\pqcgate.exe service start
+pqcgate service install -c C:\ProgramData\pqcgate\pqcgate.yaml
+pqcgate service start          # also: stop, uninstall
 ```
 
 The service runs as `pqcgate.exe service-run -c <config>`. Logs go to the
