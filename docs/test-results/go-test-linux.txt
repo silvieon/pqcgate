@@ -1,0 +1,109 @@
+?   	pqcgate/cmd/pqcadv	[no test files]
+?   	pqcgate/cmd/pqcgate	[no test files]
+=== RUN   TestRewriteClientHello
+--- PASS: TestRewriteClientHello (0.00s)
+=== RUN   TestCheckLocal
+--- PASS: TestCheckLocal (0.00s)
+PASS
+ok  	pqcgate/internal/adversary	0.011s
+=== RUN   TestParseSwanctl
+--- PASS: TestParseSwanctl (0.00s)
+=== RUN   TestIKEv2EnforceTerminates
+--- PASS: TestIKEv2EnforceTerminates (0.00s)
+=== RUN   TestWireGuardIsAuditOnly
+--- PASS: TestWireGuardIsAuditOnly (0.00s)
+PASS
+ok  	pqcgate/internal/audit	0.013s
+=== RUN   TestDNSSEC
+--- PASS: TestDNSSEC (0.01s)
+=== RUN   TestKerberos
+--- PASS: TestKerberos (0.00s)
+=== RUN   TestSMTPInboundEnforce
+--- PASS: TestSMTPInboundEnforce (0.46s)
+=== RUN   TestSMTPInboundReportAndProxyProtocol
+--- PASS: TestSMTPInboundReportAndProxyProtocol (0.05s)
+=== RUN   TestSMTPStrictHandshake
+--- PASS: TestSMTPStrictHandshake (0.26s)
+=== RUN   TestTLS12Rejected
+--- PASS: TestTLS12Rejected (0.11s)
+=== RUN   TestAllowlistedIP
+--- PASS: TestAllowlistedIP (0.21s)
+=== RUN   TestGlobalSwitchAndSchedule
+--- PASS: TestGlobalSwitchAndSchedule (0.31s)
+=== RUN   TestSMTPOutbound
+--- PASS: TestSMTPOutbound (0.01s)
+=== RUN   TestSMTPOutboundReport
+--- PASS: TestSMTPOutboundReport (0.00s)
+=== RUN   TestIMAP
+--- PASS: TestIMAP (0.00s)
+=== RUN   TestPOP3
+--- PASS: TestPOP3 (0.00s)
+=== RUN   TestXMPP
+--- PASS: TestXMPP (0.00s)
+=== RUN   TestLDAP
+--- PASS: TestLDAP (0.00s)
+=== RUN   TestImplicitTLS
+--- PASS: TestImplicitTLS (0.00s)
+=== RUN   TestReloadChangesModeWithoutRestart
+--- PASS: TestReloadChangesModeWithoutRestart (0.00s)
+=== RUN   TestStatusEndpoint
+--- PASS: TestStatusEndpoint (0.21s)
+PASS
+ok  	pqcgate/internal/gateway	1.648s
+=== RUN   TestParseAndRewrite
+--- PASS: TestParseAndRewrite (0.00s)
+=== RUN   TestPKINITKinds
+--- PASS: TestPKINITKinds (0.00s)
+=== RUN   TestErrorReply
+--- PASS: TestErrorReply (0.00s)
+PASS
+ok  	pqcgate/internal/krb	0.006s
+=== RUN   TestFull
+--- PASS: TestFull (0.00s)
+=== RUN   TestOff
+--- PASS: TestOff (0.00s)
+=== RUN   TestLevel
+--- PASS: TestLevel (0.00s)
+=== RUN   TestBatch
+--- PASS: TestBatch (0.00s)
+=== RUN   TestBatchFlushOnClose
+--- PASS: TestBatchFlushOnClose (0.00s)
+=== RUN   TestReconfigureFlushes
+--- PASS: TestReconfigureFlushes (0.00s)
+=== RUN   TestSample
+--- PASS: TestSample (0.00s)
+=== RUN   TestRateLimit
+--- PASS: TestRateLimit (0.00s)
+=== RUN   TestPresets
+--- PASS: TestPresets (0.00s)
+PASS
+ok  	pqcgate/internal/logx	0.012s
+=== RUN   TestDefaultsAreOff
+--- PASS: TestDefaultsAreOff (0.00s)
+=== RUN   TestCompliance
+--- PASS: TestCompliance (0.00s)
+=== RUN   TestReportMode
+--- PASS: TestReportMode (0.00s)
+=== RUN   TestGlobalRaisesNeverLowers
+--- PASS: TestGlobalRaisesNeverLowers (0.00s)
+=== RUN   TestSchedulePhases
+--- PASS: TestSchedulePhases (0.00s)
+=== RUN   TestScheduleWindows
+--- PASS: TestScheduleWindows (0.00s)
+=== RUN   TestAllowlist
+--- PASS: TestAllowlist (0.00s)
+=== RUN   TestRDNSOnlyWhenNeeded
+--- PASS: TestRDNSOnlyWhenNeeded (0.00s)
+=== RUN   TestServerGroups
+--- PASS: TestServerGroups (0.00s)
+=== RUN   TestConfigErrors
+--- PASS: TestConfigErrors (0.00s)
+=== RUN   TestEvaluateCustom
+--- PASS: TestEvaluateCustom (0.00s)
+=== RUN   TestLogAndStatusConfig
+--- PASS: TestLogAndStatusConfig (0.00s)
+PASS
+ok  	pqcgate/internal/policy	0.008s
+?   	pqcgate/internal/probe	[no test files]
+?   	pqcgate/test/gencert	[no test files]
+?   	pqcgate/test/pqctest	[no test files]

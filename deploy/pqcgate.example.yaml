@@ -1,0 +1,104 @@
+# pqcgate example policy. Every switch is off unless set here.
+# Modes: off | report (allow, log, tag) | enforce (refuse non-PQC sessions).
+timezone: Local            # schedules use this zone; any IANA name works (also on Windows)
+
+log:
+  file: /var/log/pqcgate/events.jsonl   # Windows: C:\ProgramData\pqcgate\events.jsonl
+  stderr: true
+  # enabled: false          # write nothing (counters, status endpoint and panel keep working)
+  reduction: balanced       # none | balanced | quiet | off; settings below override the preset
+  # level: warn             # info | warn | error; lifecycle lines are always kept
+  # batch:                  # fold these verdicts into one decision_summary line per interval
+  #   interval: 60s
+  #   verdicts: [pass, allowlisted, off]
+  # sample: {violation: 10} # keep 1 in N individual lines per verdict
+  # rate_limit: {per_second: 500, burst: 1000}
+  # recent: 200             # decisions kept in memory for the status endpoint and panel
+
+# Local endpoint for pqcgate-gtk and scripts: loopback or unix socket only.
+status:
+  listen: "127.0.0.1:8787"  # or "unix:/run/pqcgate/status.sock"; remove to turn off
+
+defaults:
+  require_tls13: true      # hybrid ML-KEM needs TLS 1.3
+  pqc_groups: [X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024]
+  classical_groups: [X25519, P-256, P-384]   # still offered so report mode can see and log them
+  reject: temporary        # temporary = 4xx (sender retries), permanent = 5xx (bounce)
+  strict_handshake: false  # true: when enforcing, offer only PQC groups so classical clients fail at the handshake
+  header_name: X-PQC-Gate  # trace header added to inbound mail
+  dnssec_pqc_algorithms: [] # IANA has assigned no PQ DNSSEC algorithm yet; list private-use 253/254 only for experiments
+  dnssec_require_ad: true   # the resolver behind the gate must have validated the answer
+  kerberos_etypes: [18, 20, 17, 19]  # client's first choice must be AES; DES/RC4 refused
+  reverse_dns: true        # domain allowlist on inbound uses forward-confirmed reverse DNS
+
+# The "cover everything" switch. It can raise every protocol switch
+# (off -> report -> enforce) but never lower one. Leave it off unless you
+# accept refusing most of today's peers. Report mode is the safe way to
+# measure what enforcing would break.
+global:
+  mode: off
+  # schedule:
+  #   phases:
+  #     - {from: "2030-01-01", mode: report}
+  #     - {from: "2035-01-01", mode: enforce}   # NIST IR 8547: classical key exchange disallowed after 2035
+
+# Peers exempt from enforcement everywhere (still logged as "allowlisted").
+allowlist:
+  domains:
+    - legacy-partner.example                # exact domain
+    - .bank.example                         # domain and all subdomains
+    - {name: "*.old-vendor.example", until: "2027-06-30", note: "migration deadline"}
+  cidrs:
+    - 192.0.2.0/24
+
+switches:
+  smtp_inbound:
+    mode: report
+    schedule:
+      phases:
+        - {from: "2027-01-01", mode: enforce}
+      windows:                                # optional weekly overrides from the system clock
+        - {days: [sat, sun], start: "00:00", end: "24:00", mode: report}
+  smtp_outbound:
+    mode: report
+    allowlist:
+      domains: [classical-only-partner.example]
+  submission: {mode: enforce}
+  imap:       {mode: enforce}
+  pop3:       {mode: enforce}
+  xmpp:       {mode: report}
+  ldap:       {mode: report}
+  implicit_tls: {mode: report}
+  dnssec:     {mode: report, allowlist: {domains: [.internal.example]}}   # enforce refuses every zone until PQ algorithms exist
+  kerberos:   {mode: report}                  # enforce refuses classical PKINIT and non-AES etypes
+  ikev2:      {mode: report}
+  wireguard:  {mode: report}                  # audit only: enforce is logged, never applied
+
+# Static next hops for outbound (override MX lookup), e.g. for testing.
+routes: {}
+
+listeners:
+  - {name: mx, protocol: smtp, listen: "0.0.0.0:25", backend: "127.0.0.1:2525", backend_proxy_protocol: true,
+     cert: /etc/pqcgate/tls/fullchain.pem, key: /etc/pqcgate/tls/privkey.pem, hostname: mx.example.com}
+  - {name: submission, protocol: submission, listen: "0.0.0.0:587", backend: "127.0.0.1:2587", backend_proxy_protocol: true,
+     cert: /etc/pqcgate/tls/fullchain.pem, key: /etc/pqcgate/tls/privkey.pem}
+  - {name: outbound, protocol: smtp-outbound, listen: "127.0.0.1:10025", helo_name: mx.example.com, verify: none}
+  - {name: imap, protocol: imap, listen: "0.0.0.0:143", backend: "127.0.0.1:1143", backend_proxy_protocol: true,
+     cert: /etc/pqcgate/tls/fullchain.pem, key: /etc/pqcgate/tls/privkey.pem}
+  - {name: imaps, protocol: tls, listen: "0.0.0.0:993", backend: "127.0.0.1:1143", backend_proxy_protocol: true,
+     cert: /etc/pqcgate/tls/fullchain.pem, key: /etc/pqcgate/tls/privkey.pem}
+  - {name: pop3, protocol: pop3, listen: "0.0.0.0:110", backend: "127.0.0.1:1110", backend_proxy_protocol: true,
+     cert: /etc/pqcgate/tls/fullchain.pem, key: /etc/pqcgate/tls/privkey.pem}
+  - {name: xmpp-c2s, protocol: xmpp-c2s, listen: "0.0.0.0:5222", backend: "127.0.0.1:15222",
+     cert: /etc/pqcgate/tls/fullchain.pem, key: /etc/pqcgate/tls/privkey.pem}
+  - {name: xmpp-s2s, protocol: xmpp-s2s, listen: "0.0.0.0:5269", backend: "127.0.0.1:15269",
+     cert: /etc/pqcgate/tls/fullchain.pem, key: /etc/pqcgate/tls/privkey.pem}
+  - {name: ldap, protocol: ldap, listen: "0.0.0.0:389", backend: "127.0.0.1:1389",
+     cert: /etc/pqcgate/tls/fullchain.pem, key: /etc/pqcgate/tls/privkey.pem}
+
+  - {name: dns, protocol: dns, listen: "0.0.0.0:53", backend: "127.0.0.1:5353"}        # Unbound moved to 127.0.0.1:5353
+  - {name: kdc, protocol: kerberos, listen: "0.0.0.0:88", backend: "127.0.0.1:1088"}   # krb5kdc kdc_ports = 1088
+
+audits:
+  - {type: ikev2, interval: 1m}       # runs `swanctl --list-sas`; enforce terminates non-ML-KEM IKE SAs
+  - {type: wireguard, interval: 5m}   # runs `wg show all dump`

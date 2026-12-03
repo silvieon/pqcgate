@@ -1,0 +1,8 @@
+# --- pqcgate: Postfix sits behind the gateway ---
+# Inbound: Postfix no longer listens on :25 itself (see master.cf.snippet).
+# Outbound: all remote mail goes through the gateway, one destination per
+# delivery so a PQC refusal for one domain never affects another.
+default_transport = pqcgate:[127.0.0.1]:10025
+pqcgate_destination_recipient_limit = 1
+# The gateway already speaks TLS to the remote MX; the local hop is loopback.
+smtp_tls_security_level = none

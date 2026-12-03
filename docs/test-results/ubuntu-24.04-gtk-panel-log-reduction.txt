@@ -1,0 +1,46 @@
+=== Ubuntu 24.04.5 LTS: GTK panel, XDG config, log reduction ===
+GTK 4.14.5, Python 3.12.3, ruamel 0.17.21
+PASS: panel config tests (ruamel.yaml, comments kept)
+PASS: panel config tests (PyYAML fallback, YAML 1.2 booleans)
+PASS: pqcgate finds ~/.config/pqcgate/pqcgate.yaml
+PASS: XDG_CONFIG_HOME honored
+PASS: XDG_CONFIG_DIRS honored
+PASS: PQCGATE_CONFIG wins
+PASS: gateway started without -c from ~/.config
+PASS: started event names the XDG config
+PASS: status endpoint counts decisions: {'smtp_inbound/pass': 5, 'smtp_inbound/violation': 3}
+PASS: reduction none: every decision logged (8 lines)
+UI PASS: connected to gateway status endpoint
+UI PASS: screenshot /out/1-overview.png
+UI PASS: changing a switch enables Save
+UI PASS: screenshot /out/2-switches.png
+UI PASS: global enforce asks for confirmation
+UI PASS: cancel leaves global off
+UI PASS: allowlist entry shown
+UI PASS: screenshot /out/4-allowlist.png
+UI PASS: screenshot /out/5-logging.png
+UI PASS: save succeeded: config: /home/tester/.config/pqcgate/pqcgate.yaml
+UI PASS: gateway now reports imap=report
+UI PASS: gateway global still off
+UI PASS: gateway log settings: balanced, violation 1 in 10
+UI PASS: gateway allowlist has the new domain
+UI PASS: comments in the config file survived the save
+UI PASS: screenshot /out/6-activity.png
+UI PASS: activity list filled
+UI RESULT: PASS
+PASS: GTK panel self-test (real widgets -> config -> gateway reload)
+PASS: comments kept after panel save
+PASS: previous config kept as .bak
+PASS: gateway logged the new log_settings after panel save
+PASS: screenshots: 1-overview.png 2-switches.png 4-allowlist.png 5-logging.png 6-activity.png 
+PASS: panel finds ~/.config/pqcgate/ui.css
+PASS: panel runs with the dark theme + user ui.css
+PASS: batching: 40 passes -> 1 summary line(s) totalling 40; 2 violations still individual
+PASS: level warn: 10 passes dropped, 2 violations written
+PASS: rate limit: 3 written, 12 dropped and reported
+PASS: sampling 1 in 5: 20 passes -> 4 lines
+PASS: log off: file unchanged (12583 bytes), status still counted 10 sessions
+PASS: presets none/balanced/quiet/off accepted by check
+PASS: unknown preset refused by check
+PASS: non-loopback status endpoint refused
+=== Ubuntu 24.04.5 LTS GTK panel + log reduction: 25 passed, 0 failed ===

@@ -1,0 +1,47 @@
+=== Ubuntu 24.04.5 LTS (x86_64) ===
+postfix 3.8.6, 2.3.21 dovecot, OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+PASS: config validates :: wireguard                  off      off     off        temporary  not configured (off)
+--- SMTP inbound, enforce ---
+PASS: PQC sender delivered to Postfix :: OK: 250 2.0.0 Ok: queued as 6421D10A54C
+PASS: classical sender refused (454) :: OK: EHLO client.test refused as expected: 454 4.7.0 PQC-secured channel required (TLS negotiated classical key exchange X25519); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024
+PASS: plaintext sender refused (530) :: OK: MAIL FROM:<tester@client.test> refused as expected: 530 5.7.0 Must issue a STARTTLS command first: PQC-secured channel required (plaintext: no TLS on this session (STARTTLS not used, absent or stripped)); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024
+PASS: openssl 3.0.13 s_client refused: 454 4.7.0 PQC-secured channel required (TLS negotiated classical key exchange X25519); acc
+PASS: mailbox has trace header verdict=pass group=X25519MLKEM768
+PASS: Postfix sees client address via PROXY protocol
+--- IMAP / POP3 (Dovecot), enforce ---
+PASS: IMAP PQC login + SELECT :: OK: a2 OK [READ-WRITE] Select completed (0.002 + 0.000 + 0.001 secs). (* 1 EXISTS)
+PASS: IMAP classical refused :: OK: refused as expected: * BYE [PRIVACYREQUIRED] PQC-secured channel required (TLS negotiated classical key exchange X25519); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024
+PASS: POP3 PQC login + STAT :: OK: STAT +OK 1 629
+PASS: POP3 classical refused :: OK: refused as expected: -ERR [SYS/PERM] PQC-secured channel required (TLS negotiated classical key exchange X25519); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024
+PASS: openssl s_client IMAP refused before LOGIN
+--- SMTP outbound through Postfix -> gateway ---
+PASS: outbound to PQC MX delivered over X25519MLKEM768
+PASS: outbound to classical MX deferred by Postfix with PQC reason
+PASS: outbound to no-STARTTLS MX deferred
+PASS: allowlisted legacy.test delivered over classical TLS
+PASS: classical MX received only the allowlisted message
+--- reload: switch smtp_inbound to report, no restart ---
+PASS: classical sender accepted in report mode :: OK: 250 2.0.0 Ok: queued as AB8E510A026
+PASS: report-mode mail tagged verdict=violation
+--- allowlist by CIDR, enforce ---
+PASS: allowlisted classical sender accepted :: OK: 250 2.0.0 Ok: queued as B496F10A045
+--- schedule preview from the clock ---
+PASS: status -at 2035-01-02 shows global enforce over every switch
+PASS: status now: global off, ldap off
+--- event log ---
+SWITCH         VERDICT      GROUP           SESSIONS
+imap           pass         X25519MLKEM768  1
+imap           reject       X25519          2
+pop3           pass         X25519MLKEM768  1
+pop3           reject       X25519          1
+smtp_inbound   allowlisted  X25519          1
+smtp_inbound   pass         X25519MLKEM768  1
+smtp_inbound   reject       X25519          2
+smtp_inbound   reject       none            1
+smtp_inbound   violation    X25519          1
+smtp_outbound  allowlisted  X25519          1
+smtp_outbound  pass         X25519MLKEM768  1
+smtp_outbound  reject       X25519          2
+smtp_outbound  reject       none            2
+PASS: switch_state events logged
+=== Ubuntu 24.04.5 LTS: 23 passed, 0 failed ===

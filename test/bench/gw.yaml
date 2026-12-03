@@ -1,0 +1,31 @@
+# Gateway config for the attack bench. Every switch enforces.
+log: {file: /var/log/pqcgate/events.jsonl, stderr: true}
+defaults:
+  reverse_dns: false
+  dnssec_pqc_algorithms: [253]   # private-use number standing in for a future PQ algorithm
+switches:
+  smtp_inbound: {mode: enforce}
+  smtp_outbound: {mode: enforce}
+  imap: {mode: enforce}
+  pop3: {mode: enforce}
+  xmpp: {mode: enforce}
+  ldap: {mode: enforce}
+  implicit_tls: {mode: enforce}
+  dnssec: {mode: enforce}
+  kerberos: {mode: enforce}
+routes:
+  strip.test: ["bench-adv:7025"]
+  downgrade.test: ["bench-adv:7026"]
+  clean.test: ["bench-backend:2525"]
+listeners:
+  - {name: smtp, protocol: smtp, listen: ":25", backend: "bench-backend:2525", cert: /etc/pqcgate/testcert.pem, key: /etc/pqcgate/testkey.pem}
+  - {name: out, protocol: smtp-outbound, listen: ":10025", helo_name: gw.bench}
+  - {name: imap, protocol: imap, listen: ":143", backend: "bench-backend:1143", cert: /etc/pqcgate/testcert.pem, key: /etc/pqcgate/testkey.pem}
+  - {name: pop3, protocol: pop3, listen: ":110", backend: "bench-backend:1110", cert: /etc/pqcgate/testcert.pem, key: /etc/pqcgate/testkey.pem}
+  - {name: xmpp, protocol: xmpp-c2s, listen: ":5222", backend: "bench-backend:15222", cert: /etc/pqcgate/testcert.pem, key: /etc/pqcgate/testkey.pem}
+  - {name: ldap, protocol: ldap, listen: ":389", backend: "bench-backend:1389", cert: /etc/pqcgate/testcert.pem, key: /etc/pqcgate/testkey.pem}
+  - {name: tls, protocol: tls, listen: ":993", backend: "bench-backend:1444", cert: /etc/pqcgate/testcert.pem, key: /etc/pqcgate/testkey.pem}
+  - {name: dns, protocol: dns, listen: ":53", backend: "bench-backend:1053"}
+  - {name: dns-via-strip, protocol: dns, listen: ":5353", backend: "bench-adv:7053"}
+  - {name: dns-via-adforge, protocol: dns, listen: ":5354", backend: "bench-adv:7054"}
+  - {name: kerberos, protocol: kerberos, listen: ":88", backend: "bench-backend:1088"}

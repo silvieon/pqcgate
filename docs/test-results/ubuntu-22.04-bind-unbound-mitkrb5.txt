@@ -1,0 +1,26 @@
+=== Ubuntu 22.04.5 LTS: DNSSEC + Kerberos with real daemons ===
+BIND 9.18.39-0ubuntu0.22.04.8-Ubuntu (Extended Support Version) <id:>, unbound 1.13.1, MIT krb5kdc 1.19.2-2ubuntu0.12
+PASS: Unbound validates the ECDSA-signed zone (AD set)
+--- DNSSEC switch, report mode ---
+PASS: report: answer passes through
+PASS: report: logged as violation (signed only with 13 ECDSAP256SHA256)
+--- DNSSEC switch, enforce ---
+PASS: enforce: ECDSA-only zone refused: EDE: 1 (Unsupported DNSKEY Algorithm): (PQC DNSSEC signature required: answer RRset A signed only with classic
+PASS: enforce: unsigned zone refused
+PASS: enforce + allowlisted zone answered
+PASS: DNS over TCP through the gate
+--- Kerberos switch, enforce ---
+PASS: kinit (AES, default) through gateway: krbtgt/BENCH.INTERNAL@BENCH.INTERNAL
+PASS: RC4-only kinit refused: kinit: KDC has no support for encryption type while getting initial credentials 
+PASS: gateway logged the RC4 rejection
+--- Kerberos etype-downgrade adversary between kinit and gateway ---
+PASS: downgraded request refused before the KDC: kinit: KDC has no support for encryption type while getting initial credentials 
+PASS: adversary rewrote the etype list:  rewrote BENCH.INTERNAL etypes aes256-cts-hmac-sha1-96,aes128-cts-hmac-sha1-96,aes256-cts-
+--- event log ---
+SWITCH    VERDICT      GROUP  SESSIONS
+dnssec    allowlisted         2
+dnssec    reject              2
+dnssec    violation           1
+kerberos  pass                1
+kerberos  reject              2
+=== Ubuntu 22.04.5 LTS DNSSEC+Kerberos: 12 passed, 0 failed ===

@@ -1,0 +1,13 @@
+# --- pqcgate ---
+# Comment out the stock "smtp inet ... smtpd" line on :25, then add:
+127.0.0.1:2525 inet n - n - - smtpd
+  -o smtpd_upstream_proxy_protocol=haproxy
+  -o smtpd_tls_security_level=none
+127.0.0.1:2587 inet n - n - - smtpd
+  -o smtpd_upstream_proxy_protocol=haproxy
+  -o smtpd_tls_security_level=none
+  -o smtpd_sasl_auth_enable=yes
+  -o smtpd_tls_auth_only=no
+  -o smtpd_client_restrictions=permit_sasl_authenticated,reject
+# Outbound transport to the gateway
+pqcgate unix - - n - - smtp

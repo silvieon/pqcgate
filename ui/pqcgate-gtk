@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""Launcher: runs the panel from wherever this file and pqcgate_ui/ live."""
+import os
+import sys
+
+here = os.path.dirname(os.path.realpath(__file__))
+for d in (here, os.path.join(here, "..", "share", "pqcgate")):
+    if os.path.isdir(os.path.join(d, "pqcgate_ui")):
+        sys.path.insert(0, d)
+        break
+from pqcgate_ui.app import main  # noqa: E402
+
+sys.exit(main())

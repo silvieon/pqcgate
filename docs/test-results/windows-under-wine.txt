@@ -1,0 +1,36 @@
+=== Windows build under wine-9.0 (Ubuntu 9.0~repack-4build3) ===
+PASS: pqcgate.exe version :: pqcgate 0.2.0
+PASS: go test suite (windows/amd64): policy :: PASS
+PASS: go test suite (windows/amd64): gateway :: PASS
+PASS: go test suite (windows/amd64): audit :: PASS
+PASS: go test suite (windows/amd64): krb :: PASS
+PASS: go test suite (windows/amd64): adversary :: PASS
+PASS: go test suite (windows/amd64): logx :: PASS
+PASS: check config with Windows paths and IANA zone :: wireguard                  off      off     off        temporary  not configured (off)
+PASS: inbound PQC accepted :: OK: 250 2.0.0 delivered
+PASS: inbound classical refused :: OK: EHLO client.test refused as expected: 454 4.7.0 PQC-secured channel required (TLS negotiated classical key
+PASS: inbound plaintext refused :: OK: MAIL FROM:<tester@client.test> refused as expected: 530 5.7.0 Must issue a STARTTLS command first: PQC-sec
+PASS: outbound to PQC MX :: OK: 250 2.0.0 delivered
+PASS: outbound to classical MX deferred :: OK: RCPT TO:<bob@classic.test> refused as expected: 450 4.7.0 127.0.0.1: PQC-secured channel required (TLS neg
+PASS: outbound allowlisted classical :: OK: 250 2.0.0 delivered
+PASS: Linux client -> Windows gateway (PQC) :: OK: 250 2.0.0 delivered
+PASS: DNSSEC: PQC-signed answer passes: RESULT outcome=answered tls=n/a detail="rcode=NOERROR ad=true rrsig_algs=13,253"
+PASS: DNSSEC: classical-only answer refused (tcp)
+PASS: Kerberos: AES AS-REQ answered
+PASS: Kerberos: classical PKINIT refused (tcp)
+PASS: pqcadv.exe etype downgrade blocked by pqcgate.exe
+PASS: pqcadv.exe refuses a public target
+PASS: event log written to Windows path
+PASS: log batching: passes folded into decision_summary
+PASS: status endpoint (pqcgate.exe) serves counters
+PASS: status endpoint reload
+PASS: config-path: PQCGATE_CONFIG, then %APPDATA%, then %ProgramData%
+PASS: schedule in Europe/Berlin: global enforce at 2035-01-01 00:30 CET
+PASS: one hour earlier: global still off
+PASS: after file-watch reload: classical accepted (report) :: OK: 250 2.0.0 delivered
+PASS: service install: installed service pqcgate with config Z:\win\run\gw.yaml
+PASS: service process started the gateway (new 'started' event)
+PASS: gateway running as a service accepts PQC mail :: OK: 250 2.0.0 delivered
+PASS: service stop
+PASS: service uninstall
+=== Windows build under Wine: 34 passed, 0 failed ===

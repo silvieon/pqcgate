@@ -1,0 +1,11 @@
+test_allowlist (test_config_edit.T.test_allowlist) ... ok
+test_durations (test_config_edit.T.test_durations) ... ok
+test_invalid_rolled_back (test_config_edit.T.test_invalid_rolled_back) ... ok
+test_log (test_config_edit.T.test_log) ... ok
+test_modes (test_config_edit.T.test_modes) ... ok
+test_xdg_search (test_config_edit.T.test_xdg_search) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.029s
+
+OK

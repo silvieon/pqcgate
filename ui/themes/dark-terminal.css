@@ -1,0 +1,17 @@
+/* Example theme. Copy to ~/.config/pqcgate/ui.css, or run: pqcgate-gtk --css themes/dark-terminal.css */
+@define-color pq_pass       #7ee787;
+@define-color pq_allow      #79c0ff;
+@define-color pq_violation  #e3b341;
+@define-color pq_reject     #ff7b72;
+@define-color pq_off        #8b949e;
+
+window, .page, scrolledwindow, list, .sidebar, stacksidebar row { background-color: #0d1117; color: #c9d1d9; }
+headerbar { background: #161b22; color: #c9d1d9; }
+* { font-family: monospace; }
+.page-title { color: #58a6ff; }
+.tile { background: #161b22; border: 1px solid #30363d; }
+button, dropdown > button, spinbutton, entry, checkbutton check { background: #21262d; color: #c9d1d9; border-color: #30363d; }
+button.suggested-action { background: #238636; color: #ffffff; }
+button.destructive-action { background: #da3633; color: #ffffff; }
+.statusbar { background: #161b22; }
+popover contents, popover arrow { background: #161b22; color: #c9d1d9; }

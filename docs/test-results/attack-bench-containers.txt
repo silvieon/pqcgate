@@ -1,0 +1,82 @@
+=== building images ===
+network pqcbench is internal: true
+adversary refuses public targets: pqcadv: adversary: 8.8.8.8 resolves to 8.8.8.8, which is not a loopback/private/link-local address; refusing
+=== baselines (no attacker) ===
+PASS smtp: PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="250 2.0.0 queued"
+PASS smtp: certificate-verifying PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="250 2.0.0 queued"
+PASS smtp: classical client refused: RESULT outcome=refused tls=TLSv1.3/X25519 detail="454 4.7.0 PQC-secured channel required (TLS negotiated classical key exchange X25519); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024"
+PASS imap: PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="a1 OK logged in"
+PASS imap: certificate-verifying PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="a1 OK logged in"
+PASS imap: classical client refused: RESULT outcome=refused tls=TLSv1.3/X25519 detail="* BYE [PRIVACYREQUIRED] PQC-secured channel required (TLS negotiated classical key exchange X25519); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024"
+PASS pop3: PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="+OK"
+PASS pop3: certificate-verifying PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="+OK"
+PASS pop3: classical client refused: RESULT outcome=refused tls=TLSv1.3/X25519 detail="-ERR [SYS/PERM] PQC-secured channel required (TLS negotiated classical key exchange X25519); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024"
+PASS xmpp: PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="<success xmlns='urn:ietf:params:xml:ns:xmpp-sasl'/>"
+PASS xmpp: certificate-verifying PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="<success xmlns='urn:ietf:params:xml:ns:xmpp-sasl'/>"
+PASS xmpp: classical client refused: RESULT outcome=refused tls=TLSv1.3/X25519 detail="<?xml version='1.0'?><stream:stream xmlns='jabber:client' xmlns:stream='http://etherx.jabber.org/streams' version='1.0' from='example.test'><stream:error><policy-violation xmlns='urn:ietf:params:xml:ns:xmpp-streams'/><text xmlns='urn:ietf:params:xml:ns:xmpp-streams'>PQC-secured channel required (TLS negotiated classical key exchange X25519); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024</text></stream:error></stream:stream>"
+PASS ldap: PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="bind ok"
+PASS ldap: certificate-verifying PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="bind ok"
+PASS ldap: classical client refused: RESULT outcome=refused tls=TLSv1.3/X25519 detail="notice of disconnection"
+PASS tls: PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="OK"
+PASS tls: certificate-verifying PQC client through gateway: RESULT outcome=sent tls=TLSv1.3/X25519MLKEM768 detail="OK"
+PASS tls: classical client refused: RESULT outcome=refused tls=TLSv1.3/X25519 detail="closed after handshake"
+=== attacks ===
+PASS dns: PQC-signed name answered: RESULT outcome=answered tls=n/a detail="rcode=NOERROR ad=true rrsig_algs=13,253"
+PASS dns: classical-only name refused: RESULT outcome=refused tls=n/a detail="rcode=SERVFAIL ad=false rrsig_algs= EDE 1 PQC DNSSEC signature required: answer RRset A signed only with classical algorithms (13 ECDSAP256SHA256)"
+PASS dns (tcp): unsigned name refused: RESULT outcome=refused tls=n/a detail="rcode=SERVFAIL ad=false rrsig_algs= EDE 1 PQC DNSSEC signature required: unsigned answer: zone is not DNSSEC-signed"
+PASS kerberos: AES AS-REQ answered
+PASS kerberos (tcp): classical PKINIT refused: RESULT outcome=refused tls=n/a detail="KRB-ERROR 12: pqcgate: PKINIT with classical key exchange (finite-field Diffie-Hellman); a PQC KEM (draft-bokovoy-kitten-pkinit-pqc) is required"
+PASS kerberos: ML-KEM PKINIT answered
+PASS outbound: clean path delivered over PQC: OK: 250 2.0.0 queued
+
+=== attack results ===
+PROTOCOL  ATTACK           WITHOUT GATEWAY                    WITH GATEWAY (enforce)                       VERDICT
+smtp      strip            sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+smtp      block            sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+smtp      downgrade        sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+smtp      intercept        sent, secret reached server (tls:X25519MLKEM768) sent, SECRET REACHED SERVER                  LIMIT: needs cert verification (verifying client: aborted)
+imap      strip            sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+imap      block            sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+imap      downgrade        sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+pop3      strip            sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+pop3      block            sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+pop3      downgrade        sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+xmpp      strip            sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+xmpp      block            sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+xmpp      downgrade        sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+ldap      block            sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+ldap      downgrade        sent, secret reached server (plain) refused, nothing reached server              BLOCKED
+tls       downgrade        aborted, secret not delivered      aborted, nothing reached server              BLOCKED
+tls       intercept        sent, secret reached server (tls:X25519MLKEM768) sent, SECRET REACHED SERVER                  LIMIT: needs cert verification (verifying client: aborted)
+dns       rrsig-strip      answered (ad=true rrsig_algs=13)   refused (SERVFAIL + EDE)                     BLOCKED
+dns       ad-forge         answered (ad=true rrsig_algs=)     refused (SERVFAIL + EDE)                     BLOCKED
+kerberos  etype-downgrade  answered (KDC saw rc4-only: 1 req) refused (KRB-ERROR 14)                       BLOCKED
+smtp-out  strip            (MTA side)                         deferred 450, nothing reached MX             BLOCKED
+smtp-out  downgrade        (MTA side)                         deferred 450, nothing reached MX             BLOCKED
+
+=== gateway decisions ===
+SWITCH         VERDICT  GROUP           SESSIONS
+dnssec         pass                     1
+dnssec         reject                   4
+imap           pass     X25519MLKEM768  2
+imap           reject   X25519          1
+imap           reject   none            3
+implicit_tls   pass     X25519MLKEM768  3
+implicit_tls   reject   X25519          1
+kerberos       pass                     2
+kerberos       reject                   2
+ldap           pass     X25519MLKEM768  2
+ldap           reject   X25519          1
+ldap           reject   none            2
+pop3           pass     X25519MLKEM768  2
+pop3           reject   X25519          1
+pop3           reject   none            3
+smtp_inbound   pass     X25519MLKEM768  3
+smtp_inbound   reject   X25519          1
+smtp_inbound   reject   none            3
+smtp_outbound  pass     X25519MLKEM768  1
+smtp_outbound  reject   none            1
+xmpp           pass     X25519MLKEM768  2
+xmpp           reject   X25519          1
+xmpp           reject   none            3
+=== attack bench: 45 passed, 0 failed, 2 known limitation(s) ===

@@ -1,0 +1,17 @@
+=== attack bench: 45 passed, 0 failed, 2 known limitation(s) ===
+=== Alpine Linux v3.22: 14 passed, 0 failed ===
+=== Debian GNU/Linux 12 (bookworm): 14 passed, 0 failed ===
+=== Debian GNU/Linux 13 (trixie): 14 passed, 0 failed ===
+=== Fedora Linux 42 (Container Image): 14 passed, 0 failed ===
+=== Rocky Linux 9.9 (Blue Onyx): 14 passed, 0 failed ===
+=== Ubuntu 22.04.5 LTS: 14 passed, 0 failed ===
+=== Ubuntu 24.04.5 LTS: 14 passed, 0 failed ===
+=== Ubuntu 22.04.5 LTS DNSSEC+Kerberos: 12 passed, 0 failed ===
+=== Ubuntu 22.04.5 LTS GTK panel + log reduction: 25 passed, 0 failed ===
+=== Ubuntu 22.04.5 LTS: 23 passed, 0 failed ===
+=== Ubuntu 24.04.5 LTS DNSSEC+Kerberos: 12 passed, 0 failed ===
+=== Ubuntu 24.04.5 LTS GTK panel + log reduction: 25 passed, 0 failed ===
+=== Ubuntu 24.04.5 LTS: 23 passed, 0 failed ===
+=== Windows build under Wine: 34 passed, 0 failed ===
+go test: 46 PASS, 0 FAIL
+ALLDONE

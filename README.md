@@ -1,0 +1,442 @@
+# pqcgate
+
+A gateway that refuses sessions which would not end up on a post-quantum-secured
+channel. It sits in front of SMTP (inbound and outbound), the other
+STARTTLS-family protocols, DNS (DNSSEC) and Kerberos, with one shared policy over
+all of them: per-protocol switches, an opt-in global switch, a domain/IP
+allowlist, schedules driven by the system clock, and one JSON event log.
+
+> **Status: beta (`v0.2.0-beta.1`).** It has been tested against real Postfix,
+> Dovecot, BIND, Unbound and MIT Kerberos, and the attack bench passes. It has
+> not yet been run against real Prosody, OpenLDAP or strongSwan, and its arm64
+> builds have never been run (see [Testing](#testing)). Start every switch in
+> `report` mode.
+
+Single static Go binary for Linux and Windows (the optional panel is Python + GTK 4). No OpenSSL dependency: TLS,
+including the hybrid ML-KEM groups, comes from Go 1.26's `crypto/tls`.
+
+## Get it
+
+- **Binaries:** download from
+  [Releases](https://github.com/silvieon/pqcgate/releases) (linux and
+  windows, amd64 and arm64) and check them against `SHA256SUMS`.
+- **From source** (Go 1.26 or newer):
+  `go install github.com/silvieon/pqcgate/cmd/pqcgate@latest`
+- What changed in each version: [CHANGELOG.md](CHANGELOG.md). How to build and
+  test: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## What "PQC-secured" means here, and what the switch can and cannot see
+
+A session passes only if it is **TLS 1.3 with a hybrid post-quantum key exchange**
+(by default `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`).
+Anything else fails: plaintext, TLS 1.2, or TLS 1.3 that settled on a classical
+group such as plain `X25519` or `P-256`.
+
+A receiving server **cannot tell** whether STARTTLS was stripped in transit,
+or whether a hybrid key share was removed, versus a peer that simply doesn't
+support it. Both look the same on the wire. So the switch doesn't try to detect
+stripping. It refuses every session that didn't end up on TLS 1.3 + hybrid
+ML-KEM, which covers the stripped cases along with everything else. Sending
+mail out works the same way: the gateway runs STARTTLS to the remote MX itself
+and won't hand over the envelope unless the negotiated group is a PQC hybrid.
+
+Group checks don't authenticate the peer. On outbound, the default
+`verify: none` matches normal opportunistic SMTP. That means an active attacker
+who terminates TLS with their own ML-KEM-capable server still gets through.
+Set `verify: pkix` where the destinations have real certificates. DANE and
+MTA-STS aren't implemented in the gateway yet.
+
+## Architecture: one layer over all protocols
+
+```
+                    ┌──────────────────────── pqcgate ─────────────────────────┐
+ Internet ──:25────▶│ smtp adapter  ─┐                                         │──▶ Postfix 127.0.0.1:2525
+          ──:587───▶│ submission    ─┤   shared policy core                    │──▶ Postfix 127.0.0.1:2587
+          ──:143───▶│ imap adapter  ─┤   • switches (per protocol + global)    │──▶ Dovecot 127.0.0.1:1143
+          ──:110───▶│ pop3 adapter  ─┼─▶ • allowlist (domains, CIDRs, expiry)  │──▶ Dovecot 127.0.0.1:1110
+          ──:5222──▶│ xmpp adapter  ─┤   • schedule (dates + weekly windows)   │──▶ Prosody 127.0.0.1:15222
+          ──:389───▶│ ldap adapter  ─┤   • decision + JSON event log           │──▶ slapd   127.0.0.1:1389
+          ──:993…──▶│ implicit TLS  ─┤                                         │──▶ any implicit-TLS service
+          ──:53────▶│ dns (DNSSEC)  ─┤                                         │──▶ Unbound / BIND resolver
+          ──:88────▶│ kerberos      ─┘                                         │──▶ MIT / Heimdal / AD KDC
+ Postfix ─:10025──▶ │ smtp-outbound ──▶ MX lookup, STARTTLS, group check ──────│──▶ remote MX :25
+                    │ audits: strongSwan IKEv2 (swanctl), WireGuard (wg)       │
+                    └──────────────────────────────────────────────────────────┘
+```
+
+Each adapter does three things. It handles the protocol's own STARTTLS step
+(SMTP `STARTTLS`, IMAP `STARTTLS`, POP3 `STLS`, XMPP `<starttls/>`, LDAP
+extended op `1.3.6.1.4.1.1466.20037`). It runs the TLS handshake itself, so the
+negotiated group is visible. Then it asks the shared core for a decision. The
+real server is only contacted once the session is allowed, and over loopback,
+optionally with a PROXY v1 header so it still sees the client's address. Before
+TLS, the adapters add STARTTLS to the capability list (and `LOGINDISABLED` for
+IMAP when enforcing). After TLS, they remove it from the backend's answers.
+
+I chose a gateway over a Postfix policy daemon or milter for two reasons.
+Postfix doesn't pass the negotiated key-exchange group to policy servers or
+milters. And a separate plug-in per server (Postfix, Dovecot, Prosody, slapd)
+would mean separate policies. With the gateway, one config and one log cover
+every protocol.
+
+IKEv2 and WireGuard can't be proxied this way. They're covered by **audit
+adapters** that use the same switches, allowlist, schedule and log. The IKEv2
+audit reads `swanctl --list-sas`, and when enforcing it terminates IKE SAs
+without ML-KEM. The WireGuard audit reads `wg show all dump` and only reports:
+removing a peer would cut a live tunnel, and having a PSK doesn't prove the key
+is post-quantum.
+
+**DNSSEC and Kerberos** aren't TLS, so their adapters check something
+different. Each one inspects every message, over both UDP and TCP.
+
+- **DNSSEC (`protocol: dns`, switch `dnssec`).** The gateway sits in front of a
+  validating resolver (Unbound, BIND, Knot Resolver) and asks it for DNSSEC
+  records. Validators accept an answer if *any one* supported algorithm
+  verifies (RFC 6840), so once classical signatures can be forged, a forged
+  ECDSA signature is enough. The gate closes that at the policy level. Every
+  answer RRset, or the denial-of-existence proof, must carry an RRSIG whose
+  algorithm is listed in `defaults.dnssec_pqc_algorithms`, and the resolver
+  must have set the AD bit. Refusals go out as SERVFAIL with an RFC 8914
+  Extended DNS Error (code 1, with the reason). **IANA has not assigned any
+  post-quantum DNSSEC algorithm yet, so the default list is empty.** That means
+  every signed zone counts as classical today, and enforcing refuses all of
+  them. Use report mode to see which zones depend on classical signatures. The
+  tests use private-use algorithm 253 as a stand-in for a future PQ algorithm.
+  The gate checks which algorithms are present; checking a PQ signature
+  itself is the resolver's job once resolvers support one.
+- **Kerberos (`protocol: kerberos`, switch `kerberos`).** The gateway sits in
+  front of the KDC (port 88). Plain Kerberos runs on symmetric keys, which
+  Grover's algorithm only weakens. The quantum risk sits in two places the gate
+  can see in each AS-REQ/TGS-REQ:
+  - **PKINIT** (certificate or smart-card logon) with Diffie-Hellman, ECDH or
+    RSA key transport is refused while enforcing; ML-KEM PKINIT
+    (draft-bokovoy-kitten-pkinit-pqc) passes. No KDC ships ML-KEM PKINIT yet,
+    so enforcing blocks all PKINIT today.
+  - **Encryption-type downgrade.** The client's first-choice etype must be AES
+    (`defaults.kerberos_etypes`), and DES is never allowed. This catches a
+    client configured for RC4, and an attacker who rewrites the
+    unauthenticated request body to RC4.
+
+  Refusals are KRB-ERROR `KDC_ERR_POLICY` (12) or `KDC_ERR_ETYPE_NOSUPP` (14)
+  with the reason in e-text. PKINIT detection works by looking for the
+  key-agreement OIDs in the PA-PK-AS-REQ, and FAST-armored contents aren't
+  inspected.
+
+## Switches
+
+| switch | covers |
+|---|---|
+| `smtp_inbound` | listeners with `protocol: smtp` (MX, port 25) |
+| `smtp_outbound` | `protocol: smtp-outbound` (Postfix relays to the gateway) |
+| `submission` | `protocol: submission` (587) |
+| `imap`, `pop3` | 143, 110 |
+| `xmpp` | `xmpp-c2s` (5222), `xmpp-s2s` (5269) |
+| `ldap` | 389 StartTLS |
+| `implicit_tls` | any `protocol: tls` listener (465, 993, 995, 636, 5223, 443…) |
+| `dnssec` | `protocol: dns` (53, UDP+TCP), in front of a validating resolver |
+| `kerberos` | `protocol: kerberos` (88, UDP+TCP), in front of a KDC |
+| `ikev2`, `wireguard` | audits |
+| `global` | all of the above, including switches you never configured |
+
+Modes:
+- `off`: nothing is checked, but the TLS details are still logged.
+- `report`: everything is allowed. Non-PQC sessions are logged as
+  `verdict: violation`, and inbound mail gets an `X-PQC-Gate:` header. Any
+  `X-PQC-Gate:` header that arrives from outside is removed first.
+- `enforce`: non-PQC sessions are refused. Every switch defaults to `off`.
+
+**The global "cover everything" switch.** It can only raise a protocol switch
+(off → report → enforce), never lower one. It's `off` by default, and leaving it
+there is the recommendation. Enforcing it today would refuse most real peers:
+Microsoft 365, Proton, Yahoo and most gateways don't send hybrid key exchange
+yet. Set it to `report` first and look at `pqcgate report`. A sensible use is a
+schedule that tracks NIST IR 8547: report from 2030, enforce from 2035.
+
+How each protocol refuses:
+
+| protocol | non-PQC TLS | plaintext |
+|---|---|---|
+| SMTP in | `454 4.7.0` (or `554 5.7.0` with `reject: permanent`) to every command | `530 5.7.0 Must issue a STARTTLS command first` |
+| SMTP out | `450 4.7.0` / `550 5.7.0` on RCPT (Postfix defers or bounces, with the reason in the DSN). The gateway tries the next MX first | same |
+| IMAP | `* BYE [PRIVACYREQUIRED]` right after the handshake, before credentials | `NO [PRIVACYREQUIRED]` to LOGIN/AUTHENTICATE |
+| POP3 | `-ERR [SYS/PERM]` after the handshake | `-ERR [AUTH]` to USER/AUTH |
+| XMPP | `<policy-violation/>` stream error | same |
+| LDAP | Notice of Disconnection, `strongerAuthRequired` | same |
+| implicit TLS | connection closed after the handshake | n/a |
+| DNS | SERVFAIL + Extended DNS Error 1 with the reason | n/a |
+| Kerberos | KRB-ERROR 12 (classical PKINIT) or 14 (non-AES etype) | n/a |
+
+`strict_handshake: true` goes further while enforcing: the gateway offers only
+PQC groups, so classical clients fail at the handshake itself. Allowlisted IPs
+are still offered classical groups.
+
+## Allowlist
+
+```yaml
+allowlist:                      # global; each switch can add its own
+  domains:
+    - legacy.example            # exact
+    - .bank.example             # domain + subdomains
+    - {name: "*.vendor.example", until: "2027-06-30", note: "migration"}   # expires on the clock
+  cidrs: [192.0.2.0/24, 2001:db8::1]
+```
+
+Allowlisted sessions are still logged (`verdict: allowlisted` plus the entry
+that matched).
+- **Outbound:** domains are matched against the recipient domain and the MX
+  hostname.
+- **Inbound:** domains are matched against forward-confirmed reverse DNS of the
+  client IP. The EHLO name and envelope sender are never trusted, because anyone
+  can forge them.
+- **CIDRs:** matched before the handshake.
+
+## Schedules from the system clock
+
+```yaml
+timezone: Europe/Berlin            # or Local; IANA zones are embedded, so this works on Windows too
+switches:
+  smtp_inbound:
+    mode: off
+    schedule:
+      phases:                      # the latest phase whose start has passed wins
+        - {from: "2027-01-01", mode: report}
+        - {from: "2030-01-01", mode: enforce}
+      windows:                     # weekly overrides while open (end < start runs past midnight)
+        - {days: [sat, sun], start: "00:00", end: "24:00", mode: report}
+```
+
+Schedules are checked on every new session and every 15 seconds, and each
+change is logged as a `switch_state` event. To preview any moment, run
+`pqcgate status -c pqcgate.yaml -at 2035-01-01`.
+
+## Where the config lives
+
+With no `-c`, `pqcgate` and the panel look in this order and use the first
+file that exists (`pqcgate config-path` prints the list):
+
+1. `$PQCGATE_CONFIG`
+2. `$XDG_CONFIG_HOME/pqcgate/pqcgate.yaml` (default `~/.config/pqcgate/pqcgate.yaml`)
+3. each `$XDG_CONFIG_DIRS` entry (default `/etc/xdg`) + `/pqcgate/pqcgate.yaml`
+4. `/etc/pqcgate/pqcgate.yaml`
+
+On Windows: `$PQCGATE_CONFIG`, `%APPDATA%\pqcgate\pqcgate.yaml`, then
+`%ProgramData%\pqcgate\pqcgate.yaml`. The systemd unit and the Windows service
+pass `-c` explicitly, so a root service never picks up someone's `~/.config`
+by accident.
+
+## Logging and log reduction
+
+Every session is one `decision` line, so a busy MX writes a lot. The `log`
+section reduces that without hiding what matters. Yes, batching is the usual
+answer. It's the same idea as syslog's "last message repeated N times",
+Postfix's anvil summaries and the sampling/throttle filters in Envoy and
+Fluent Bit. pqcgate combines four mechanisms and an off switch:
+
+| setting | what it does |
+|---|---|
+| `batch: {interval: 60s, verdicts: [pass, allowlisted, off]}` | those decisions aren't written one by one. Every interval there's one `decision_summary` line per switch, protocol, verdict, group and reason, with `count`, `first`, `last`, `clients_distinct` and up to 5 sample clients. Pending counts are flushed on reload and shutdown. |
+| `level: warn` | drops info lines (passes). Keeps refusals, violations and handshake failures. `error` keeps only backend and config errors. Lifecycle lines (`started`, `switch_state`, reloads, summaries) are always kept. |
+| `sample: {pass: 100}` | keeps 1 in N individual lines per verdict, each tagged `sampled_1_in`. Applies to verdicts that aren't batched. |
+| `rate_limit: {per_second: 500, burst: 1000}` | a token bucket over everything except lifecycle lines. Drops are counted and reported in a `log_dropped` line. |
+| `enabled: false` | writes nothing at all |
+
+Presets are a starting point (`reduction:`), and explicit settings override
+them:
+
+| preset | effect |
+|---|---|
+| `none` (default) | every event |
+| `balanced` | passes, allowlisted and off batched every minute; max 500 lines/s |
+| `quiet` | level warn; passes, allowlisted, off and violations batched every 5 min; max 100 lines/s |
+| `off` | nothing written |
+
+Each change writes a `log_settings` line, so a quiet stretch in the log can be
+told apart from a summarized one. The gateway keeps per-switch and per-verdict
+counters and the last `log.recent` decisions (default 200) in memory whatever
+the log settings are, so `pqcgate report` loses detail with reduction on, but
+the panel and the status endpoint don't. The counters reset when the gateway
+restarts.
+
+## Status endpoint
+
+`status: {listen: "127.0.0.1:8787"}` (or `unix:/run/pqcgate/status.sock`)
+serves `GET /status` (switches with their effective modes, listeners, the
+allowlist, log settings and counters), `GET /recent?n=100`, and
+`POST /reload`. It accepts only loopback addresses or a unix socket (the config
+check enforces this), refuses requests whose Host header isn't a loopback name
+(blocking DNS rebinding), and refuses `/reload` unless the request carries an
+`X-Pqcgate` header and no `Origin` (blocking a web page that tries it). It's
+off by default.
+
+## GTK panel (`pqcgate-gtk`)
+
+A small GTK 4 window (Python + PyGObject) with five pages:
+
+- **Overview:** status, clock, log mode, session counters, listeners.
+- **Switches:** a mode per switch, plus the effective mode now. Turning the
+  global switch up asks for confirmation first.
+- **Allowlist:** add and remove domains and CIDRs.
+- **Logging:** everything in the table above, plus the reduction counters.
+- **Activity:** recent decisions with a verdict filter.
+
+It edits the same YAML file the gateway reads, found by the search order above
+or set with `-c`. With `python3-ruamel.yaml` installed, comments and layout are
+kept. Without it, PyYAML is used and comments are lost. Before saving, the
+panel runs `pqcgate check` on the new file and refuses to save if the check
+fails. It keeps the previous file as `.bak`, writes atomically, then calls
+`POST /reload`. The live parts need `status.listen` set.
+
+```sh
+sudo apt install python3-gi gir1.2-gtk-4.0 python3-ruamel.yaml   # Fedora: python3-gobject gtk4 python3-ruamel-yaml
+ui/install.sh            # ~/.local; or: sudo ui/install.sh --system
+pqcgate-gtk              # or: pqcgate-gtk -c /etc/pqcgate/pqcgate.yaml --css my.css
+```
+
+**Styling** is plain GTK CSS. The panel loads its bundled `style.css`, then
+`~/.config/pqcgate/ui.css`, then `--css FILE`, and later files win. Colors
+are named (`@pq_pass`, `@pq_reject` and so on), and every element has a class
+(listed at the top of `style.css`). `ui/themes/dark-terminal.css` is an example
+theme. Screenshots are in `docs/test-results/ui-screenshots/`.
+
+To edit `/etc/pqcgate/pqcgate.yaml`, run the panel as a user who can write it.
+A gateway run per user from `~/.config/pqcgate/` needs no root.
+
+## Install (Linux, Postfix + Dovecot)
+
+1. Copy `pqcgate` to `/usr/local/bin`, the config to `/etc/pqcgate/pqcgate.yaml`
+   (start from `deploy/pqcgate.example.yaml`), and the systemd unit
+   `deploy/pqcgate.service`.
+2. Postfix: apply `deploy/postfix/*.snippet`. smtpd moves to 127.0.0.1:2525
+   with `smtpd_upstream_proxy_protocol=haproxy`, and outbound mail goes to the
+   gateway with `pqcgate_destination_recipient_limit = 1`.
+3. Dovecot: copy `deploy/dovecot/99-pqcgate.conf` (loopback listeners with
+   `haproxy = yes`).
+4. Run `pqcgate check -c /etc/pqcgate/pqcgate.yaml`, then
+   `systemctl enable --now pqcgate`.
+5. Start with every switch on `report`. After a week, run
+   `pqcgate report -log /var/log/pqcgate/events.jsonl` to see who would break.
+
+Reloading: `systemctl reload pqcgate` (SIGHUP), or just save the file. The
+gateway notices the change within 15 seconds, which is the only reload method on
+Windows. Switch, allowlist, schedule, group and certificate changes apply
+straight away. Changed listen addresses need a restart.
+
+## Install (Windows)
+
+```powershell
+mkdir C:\ProgramData\pqcgate; copy pqcgate.yaml C:\ProgramData\pqcgate\
+.\pqcgate.exe check -c C:\ProgramData\pqcgate\pqcgate.yaml
+.\pqcgate.exe service install -c C:\ProgramData\pqcgate\pqcgate.yaml   # elevated
+.\pqcgate.exe service start
+```
+
+The service runs as `pqcgate.exe service-run -c <config>`. Logs go to the
+`log.file` set in the config.
+
+## Other commands
+
+- `pqcgate probe -starttls smtp|imap|pop3|xmpp-c2s|xmpp-s2s|ldap|tls [-groups all|pqc|classical] host:port`
+  tests any server and prints the TLS version, group, and whether it counts as
+  PQC.
+- `pqcgate report -log events.jsonl` summarizes sessions by switch, verdict and
+  group. It counts `decision_summary` lines by their `count`.
+- `pqcgate config-path` shows the config search order and which file is used.
+
+## Attack bench (`pqcadv` + containers)
+
+`pqcadv` is an on-path attacker for testing. It **refuses any listen or target
+address that isn't loopback, private (RFC 1918 / RFC 4193) or link-local**, so
+it can't be pointed at the Internet. Attacks:
+
+| protocol | attacks |
+|---|---|
+| SMTP | `strip` (drop STARTTLS from EHLO), `block` (answer STARTTLS with 454), `downgrade` (remove hybrid groups and key shares from the ClientHello), `intercept` (terminate TLS with the attacker's own certificate) |
+| IMAP, POP3, XMPP | `strip`, `block`, `downgrade` |
+| LDAP | `block` (refuse the StartTLS extended op), `downgrade` |
+| implicit TLS | `downgrade`, `intercept` |
+| DNS | `rrsig-strip` (remove the PQ-algorithm RRSIGs, keep AD), `ad-forge` (remove all RRSIGs, set AD) |
+| Kerberos | `etype-downgrade` (rewrite the requested etypes to RC4) |
+
+`test/bench/bench.sh` builds three images from one Dockerfile (`gateway`,
+`adversary`, `testkit`) and puts a client, the adversary, the gateway and
+deliberately vulnerable servers on an **internal** Docker network (no route
+off the host). Each attack runs twice, against the vulnerable server directly
+and through the gateway, and the bench checks whether the client's secret
+reached the server. The clients behave like real MTAs and mail clients: they
+use TLS if offered and otherwise fall back to plaintext, including after a
+failed handshake.
+
+Results (`docs/test-results/attack-bench-containers.txt`):
+- **Blocked through the gateway:** every strip, block and downgrade attack on
+  SMTP in and out, IMAP, POP3, XMPP and LDAP; the implicit-TLS downgrade; both
+  DNSSEC attacks; and the Kerberos etype downgrade. Without the gateway the
+  same attacks delivered the secret in plaintext, or got an RC4-only request or
+  a forged-AD answer accepted.
+- **Not blocked, by design: `intercept`.** An interceptor that speaks PQC on
+  both sides looks like a normal PQC client to the gateway. Only a client that
+  verifies the server certificate stops it (DANE, MTA-STS or PKIX), and the
+  bench shows such a client aborting. This is the same limitation described
+  above for `verify: none`.
+
+## Testing
+
+What was run, and the results in `docs/test-results/`:
+
+| where | what | result |
+|---|---|---|
+| Linux host | `go test ./...` (policy, every adapter end to end, outbound MX walk, audits, log reduction, status endpoint), race detector on logx and gateway, panel unit tests (`ui/tests`) | all pass |
+| Linux host | an independent client (Python + OpenSSL 3.5.9) against the gateway | hybrid accepted; X25519 and P-256 refused; a Postfix-3.11-style client (supports hybrid, sends only an X25519 key share) was moved onto X25519MLKEM768 by a HelloRetryRequest |
+| Ubuntu 24.04 container | **real Postfix 3.8 + Dovecot 2.3.21** behind the gateway; inbound, outbound via Postfix, IMAP, POP3, reload, allowlist, schedule; `openssl s_client` (3.0, classical only) as a real legacy client | 23/23 |
+| Ubuntu 22.04 container | the same with Postfix 3.6.4 + Dovecot 2.3.16 | 23/23 |
+| Ubuntu 24.04 and 22.04 containers | **real BIND 9 + Unbound** (zone signed with ECDSAP256SHA256) and **real MIT Kerberos KDC + kinit** behind the gateway, report/enforce/allowlist, and `pqcadv` etype downgrade against real kinit | 12/12 each |
+| Ubuntu 24.04 (GTK 4.14) and 22.04 (GTK 4.6) containers, Xvfb | **GTK panel** driving the real widgets against a running gateway (switch change, global-switch confirmation, allowlist add, log preset, save → `pqcgate check` → reload, verified via the status endpoint; comments kept); dark theme + `ui.css`; **XDG lookup** (`~/.config`, `XDG_CONFIG_HOME`, `XDG_CONFIG_DIRS`, `PQCGATE_CONFIG`); **log reduction on the live log** (40 passes → 1 summary of 40, level warn, sampling 1-in-5, rate limit with `log_dropped`, log off with counters still moving) | 25/25 each |
+| Debian 12, Debian 13, Rocky 9, Fedora 42, Alpine 3.22, Ubuntu 24.04/22.04 containers | static binary: full Go test suite + inbound/outbound smoke test | 14/14 each |
+| Windows build under Wine 9.0 (in an Ubuntu container) | windows/amd64 Go test suite, gateway with Windows paths and an IANA zone, inbound/outbound, DNSSEC, Kerberos, `pqcadv.exe` downgrade blocked, log batching, status endpoint + reload, config search, schedule, file-watch reload, **service install/start/stop/uninstall** | 34/34 (see the Wine note below) |
+| Internal Docker network | attack bench: client, adversary, gateway and vulnerable servers in separate containers | 45 pass, 0 fail, 2 known limitations (`intercept`) |
+| **Real Windows 10 22H2 host** (0.2.0-beta.1) | `go test ./...`, race detector on logx and gateway, cross-build and vet for linux/windows/darwin; `test/integration/windows.ps1`: all six Go test suites, config with Windows paths and an IANA zone, inbound PQC/classical/plaintext, outbound PQC/classical/allowlisted, event log, schedule, file-watch reload; panel unit tests | 16/16 (non-elevated, so the service section was skipped); unit tests all pass |
+
+Wine note: Wine 9.0 doesn't implement the `SIO_UDP_NETRESET` socket option,
+and Go's Windows `net` package requires it for every UDP socket. So for the
+Wine run only, the Windows binaries were built with a toolchain copy that
+ignores that one error. Release binaries use the stock toolchain, and real
+Windows supports the option.
+
+Not tested:
+- **The Windows service on a real host.** It was only tested under Wine.
+  The real-host run above wasn't elevated. The `windows-2022`/`windows-2025`
+  jobs in `.github/workflows/ci.yml` run `windows.ps1` elevated, service
+  section included.
+- **Real Prosody, OpenLDAP and strongSwan.** The XMPP, LDAP and IKEv2 adapters
+  were tested against protocol-accurate fakes and real Go TLS clients, not those
+  daemons.
+- **Real PKINIT.** The PKINIT check was tested with crafted AS-REQs carrying
+  each key-agreement type, not a smart-card logon against a real KDC.
+- **IKEv2 and WireGuard attacks.** These are audits, not proxies, and testing
+  them needs a real strongSwan/WireGuard pair, so the bench has no attacks for
+  them.
+- arm64 builds were cross-compiled but not run.
+- The GTK panel on Windows or macOS. It's tested on Linux only. GTK and
+  PyGObject exist for both (MSYS2, Homebrew), but nobody has tried them.
+
+## Limitations
+
+- **TLS ends at the gateway.** Keep the backends on loopback or the same host.
+  Client certificates (XMPP s2s certificate auth, SMTP client certs) don't
+  reach the backend.
+- **SMTP:** CHUNKING/BINARYMIME aren't advertised. Outbound handles one
+  destination domain per transaction, so set Postfix's recipient limit to 1 as
+  in the snippet.
+- **IKEv2 enforce** tears an SA down after it is established. The real fix is
+  proposals that require ML-KEM (`deploy/strongswan/swanctl-pqc.conf`); the
+  audit catches anything that slips through.
+- **DNSSEC enforce today refuses every signed zone** (there are no PQ
+  algorithms yet) and every unsigned one. Allowlist zones, or keep the switch
+  on report.
+- **Authentication is still classical.** Certificates and DNSSEC still use
+  RSA/ECDSA. That's fine against harvest-now-decrypt-later, but not against a
+  future forger. NIST IR 8547 retires those signatures on the same 2030/2035
+  clock.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

@@ -1,0 +1,16 @@
+=== Fedora Linux 42 (Container Image) ===
+PASS: go test suite: policy :: PASS
+PASS: go test suite: gateway :: PASS
+PASS: go test suite: audit :: PASS
+PASS: go test suite: krb :: PASS
+PASS: go test suite: adversary :: PASS
+PASS: go test suite: logx :: PASS
+PASS: inbound PQC accepted :: OK: 250 2.0.0 delivered
+PASS: inbound classical refused :: OK: EHLO client.test refused as expected: 454 4.7.0 PQC-secured channel required (TLS negotiated classical key
+PASS: inbound plaintext refused :: OK: MAIL FROM:<tester@client.test> refused as expected: 530 5.7.0 Must issue a STARTTLS command first: PQC-sec
+PASS: outbound to PQC MX :: OK: 250 2.0.0 delivered
+PASS: outbound to classical MX deferred :: OK: RCPT TO:<bob@classic.test> refused as expected: 450 4.7.0 127.0.0.1: PQC-secured channel required (TLS neg
+PASS: remote MX saw X25519MLKEM768
+PASS: classical MX received nothing
+PASS: status -at 2030-01-01 :: wireguard                  off      off     off        temporary  not configured (off)
+=== Fedora Linux 42 (Container Image): 14 passed, 0 failed ===

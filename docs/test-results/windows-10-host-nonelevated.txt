@@ -1,0 +1,19 @@
+﻿=== Microsoft Windows 10 Home 10.0.19045 ===
+PASS: go test suite: policy :: PASS
+PASS: go test suite: gateway :: PASS
+PASS: go test suite: audit :: PASS
+PASS: go test suite: krb :: PASS
+PASS: go test suite: adversary :: PASS
+PASS: go test suite: logx :: PASS
+PASS: check config (Windows paths, IANA zone) :: wireguard                  off      off     off        temporary  not configured (off)
+PASS: inbound PQC accepted :: OK: 250 2.0.0 delivered
+PASS: inbound classical refused :: OK: EHLO client.test refused as expected: 454 4.7.0 PQC-secured channel required (TLS negotiated classical key exchange X25519); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024
+PASS: inbound plaintext refused :: OK: MAIL FROM:<tester@client.test> refused as expected: 530 5.7.0 Must issue a STARTTLS command first: PQC-secured channel required (plaintext: no TLS on this session (STARTTLS not used, absent or stripped)); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024
+PASS: outbound to PQC MX :: OK: 250 2.0.0 delivered
+PASS: outbound to classical MX deferred :: OK: RCPT TO:<bob@classic.test> refused as expected: 450 4.7.0 127.0.0.1: PQC-secured channel required (TLS negotiated classical key exchange X25519); accepted groups: X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024
+PASS: outbound allowlisted classical :: OK: 250 2.0.0 delivered
+PASS: event log written
+PASS: schedule: global enforce at 2035-01-01 00:30 Berlin
+PASS: file-watch reload: classical accepted (report) :: OK: 250 2.0.0 delivered
+SKIP: service tests need an elevated PowerShell
+=== Windows: 16 passed, 0 failed ===
