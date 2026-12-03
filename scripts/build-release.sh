@@ -18,9 +18,22 @@ for t in linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
   cp README.md LICENSE CHANGELOG.md "$out/"
   cp -r deploy "$out/"
   if [ "$os" = windows ]; then
-    (cd "$dist" && { command -v zip >/dev/null && zip -qr "$name.zip" "$name" || powershell -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath '$name.zip'"; })
+    # Python's zipfile writes "/" separators everywhere (PowerShell 5.1's Compress-Archive doesn't).
+    py=$(command -v python3 || command -v python)
+    (cd "$dist" && "$py" -c 'import os,sys,zipfile
+n=sys.argv[1]
+with zipfile.ZipFile(n+".zip","w",zipfile.ZIP_DEFLATED) as z:
+    for r,ds,fs in os.walk(n):
+        ds.sort()
+        for f in sorted(fs):
+            p=os.path.join(r,f); z.write(p,p.replace(os.sep,"/"))' "$name")
   else
-    tar -C "$dist" -czf "$dist/$name.tar.gz" "$name"
+    # Set modes and owner explicitly: a build on Windows has no exec bits to carry over.
+    t=(--owner=0 --group=0 --numeric-owner)
+    tar -C "$dist" "${t[@]}" --mode='u=rwX,go=rX' --exclude="$name/pqcgate" --exclude="$name/pqcadv" -cf "$dist/$name.tar" "$name"
+    tar -C "$dist" "${t[@]}" --mode=0755 -rf "$dist/$name.tar" "$name/pqcgate" "$name/pqcadv"
+    gzip -n9 "$dist/$name.tar"
   fi
 done
-(cd "$dist" && sha256sum ./*.tar.gz ./*.zip | sed 's# \./# #' > SHA256SUMS && cat SHA256SUMS)
+# Standard "HASH  NAME" lines (sha256sum on Windows would print "HASH *./NAME").
+(cd "$dist" && for f in *.tar.gz *.zip; do printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$f"; done > SHA256SUMS && cat SHA256SUMS)
