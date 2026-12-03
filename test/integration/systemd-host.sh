@@ -44,7 +44,8 @@ systemctl is-active --quiet pqcgate && bad "service started on fresh install" ||
 setup_config $cfg
 systemctl enable --now pqcgate >/dev/null 2>&1
 systemctl is-active --quiet pqcgate && ok "systemctl enable --now: active" || bad "not active: $(journalctl -u pqcgate -n 10 --no-pager)"
-[ "$(ps -o user= -p "$(systemctl show -p MainPID --value pqcgate)")" = pqcgate ] && ok "runs as user pqcgate" || bad "runs as $(ps -o user= -p "$(systemctl show -p MainPID --value pqcgate)")"
+u=$(stat -c %U "/proc/$(systemctl show -p MainPID --value pqcgate)")
+[ "$u" = pqcgate ] && ok "runs as user pqcgate" || bad "runs as '$u'"
 mailcheck ".deb service"
 pid=$(systemctl show -p MainPID --value pqcgate)
 systemctl reload pqcgate; sleep 1
