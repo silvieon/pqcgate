@@ -5,7 +5,7 @@
 pass=0; fail=0
 ok()  { echo "PASS: $*"; pass=$((pass+1)); }
 bad() { echo "FAIL: $*"; fail=$((fail+1)); }
-chk() { d=$1; shift; if "$@" >/dev/null 2>&1; then ok "$d"; else bad "$d"; fi; }
+chk() { _what=$1; shift; if "$@" >/dev/null 2>&1; then ok "$_what"; else bad "$_what"; fi; }
 . /etc/os-release
 echo "=== $PRETTY_NAME: packages ==="
 arch=$(uname -m)
@@ -53,7 +53,12 @@ chk "service file $svcfile" test -f $svcfile
 [ "$(stat -c '%a %G' $cfg)" = "640 pqcgate" ] && ok "config 0640 root:pqcgate" || bad "config perms: $(stat -c '%a %U:%G' $cfg)"
 [ "$(stat -c '%U' /var/log/pqcgate)" = pqcgate ] && ok "log dir owned by pqcgate" || bad "log dir: $(stat -c '%U' /var/log/pqcgate)"
 chk "example config passes check" pqcgate check -c $cfg
-chk "docs and examples installed" test -f /usr/share/doc/pqcgate/examples/postfix/main.cf.snippet
+# Minimal images (ubuntu) tell dpkg to skip /usr/share/doc, so ask the package manager what it ships.
+case $kind in
+  deb) chk "docs and examples in package" sh -c 'dpkg -L pqcgate | grep -q examples/postfix/main.cf.snippet' ;;
+  rpm) chk "docs and examples in package" sh -c 'rpm -ql pqcgate | grep -q examples/postfix/main.cf.snippet' ;;
+  apk) chk "docs and examples in package" sh -c 'apk info -L pqcgate | grep -q examples/postfix/main.cf.snippet' ;;
+esac
 if [ "$kind" != apk ]; then grep -q "ExecStart=/usr/bin/pqcgate run" $svcfile && ok "unit runs /usr/bin/pqcgate" || bad "unit: $(grep ExecStart $svcfile)"; fi
 if [ "$kind" = deb ]; then grep -q "Next steps" /tmp/inst.log && ok "post-install prints next steps" || bad "no next-steps message"; fi
 
@@ -81,7 +86,8 @@ sh $d/install.sh >/tmp/is.log 2>&1 && grep -q "# mine" $cfg && ok "install.sh re
 sh $d/install.sh --uninstall >/dev/null 2>&1
 chk "uninstall: binary gone" test ! -e /usr/local/bin/pqcgate
 chk "uninstall: config kept" test -f $cfg
-sh $d/install.sh --uninstall --purge >/dev/null 2>&1
+sh $d/install.sh --uninstall --purge >/tmp/un.log 2>&1; rc=$?
+[ $rc = 0 ] && ok "install.sh --uninstall --purge" || { bad "install.sh --uninstall --purge exit $rc:"; cat /tmp/un.log; }
 chk "purge: config gone" test ! -e /etc/pqcgate
 chk "purge: user gone" sh -c '! id pqcgate'
 

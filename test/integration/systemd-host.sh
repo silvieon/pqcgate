@@ -44,8 +44,9 @@ systemctl is-active --quiet pqcgate && bad "service started on fresh install" ||
 setup_config $cfg
 systemctl enable --now pqcgate >/dev/null 2>&1
 systemctl is-active --quiet pqcgate && ok "systemctl enable --now: active" || bad "not active: $(journalctl -u pqcgate -n 10 --no-pager)"
-u=$(stat -c %U "/proc/$(systemctl show -p MainPID --value pqcgate)")
-[ "$u" = pqcgate ] && ok "runs as user pqcgate" || bad "runs as '$u'"
+# Read the real UID: /proc/PID itself is root-owned when the process gained capabilities at exec.
+u=$(awk '/^Uid:/{print $2}' "/proc/$(systemctl show -p MainPID --value pqcgate)/status")
+[ "$u" = "$(id -u pqcgate)" ] && ok "runs as user pqcgate (uid $u)" || bad "runs as uid '$u'"
 mailcheck ".deb service"
 pid=$(systemctl show -p MainPID --value pqcgate)
 systemctl reload pqcgate; sleep 1
