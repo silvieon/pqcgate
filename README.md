@@ -27,19 +27,19 @@ against `SHA256SUMS`.
 **Debian / Ubuntu** (`.deb`, amd64 or arm64)
 
 ```sh
-sudo apt install ./pqcgate_0.2.0~beta.2_amd64.deb
+sudo apt install ./pqcgate_0.2.0-beta.2_amd64.deb
 ```
 
 **Fedora / RHEL / Rocky** (`.rpm`)
 
 ```sh
-sudo dnf install ./pqcgate-0.2.0~beta.2-1.x86_64.rpm
+sudo dnf install ./pqcgate-0.2.0-beta.2.x86_64.rpm
 ```
 
 **Alpine** (`.apk`, OpenRC service; the package isn't signed)
 
 ```sh
-sudo apk add --allow-untrusted ./pqcgate_0.2.0_beta.2_x86_64.apk
+sudo apk add --allow-untrusted ./pqcgate_0.2.0-beta.2_x86_64.apk
 ```
 
 **Any other Linux** (systemd, OpenRC, or no init system), from the `.tar.gz`

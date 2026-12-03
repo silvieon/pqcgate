@@ -50,8 +50,17 @@ with zipfile.ZipFile(n+".zip","w",zipfile.ZIP_DEFLATED) as z:
     # nfpm doesn't expand variables in contents paths, so fill them in here.
     sed -e "s#\${STAGE}#$(winpath "$stage")#g" -e "s#\${GOARCH}#$arch#g" -e "s#\${VERSION}#$v#g" \
       packaging/nfpm.yaml > "$stage/nfpm.yaml"
+    # Explicit file names: nfpm's default ones contain "~" (deb/rpm prerelease
+    # versions), which GitHub silently renames on upload. The package metadata
+    # keeps the proper version either way.
+    case $arch in amd64) rarch=x86_64 ;; arm64) rarch=aarch64 ;; esac
     for p in deb rpm apk; do
-      "$nfpm" package -f "$(winpath "$stage/nfpm.yaml")" -p $p -t "$(winpath "$dist")" >/dev/null
+      case $p in
+        deb) f=pqcgate_${v}_$arch.deb ;;
+        rpm) f=pqcgate-$v.$rarch.rpm ;;
+        apk) f=pqcgate_${v}_$rarch.apk ;;
+      esac
+      "$nfpm" package -f "$(winpath "$stage/nfpm.yaml")" -p $p -t "$(winpath "$dist/$f")" >/dev/null
     done
   fi
 done
