@@ -59,9 +59,15 @@ scripts:
   preremove: packaging/linux/preremove.sh
   postremove: packaging/linux/postremove.sh
 
-apk:
-  scripts:
-    postupgrade: packaging/linux/postupgrade-apk.sh
-
 rpm:
   group: System Environment/Daemons
+
+# Signing, when the release workflow sets PQC_APK_KEY (unsigned otherwise).
+# The .rpm is signed afterwards with rpmsign (see scripts/build-release.sh):
+# nfpm can't use a GPG signing subkey whose primary key is kept offline.
+apk:
+  signature:
+    key_file: ${PQC_APK_KEY}
+    key_name: pqcgate-packages   # users install the key as /etc/apk/keys/pqcgate-packages.rsa.pub
+  scripts:
+    postupgrade: packaging/linux/postupgrade-apk.sh

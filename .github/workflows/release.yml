@@ -1,0 +1,95 @@
+name: release
+# Push a tag vX.Y.Z or vX.Y.Z-pre.N. This builds and signs the release, creates the
+# GitHub release, adds it to the signed package repos on GitHub Pages (gh-pages),
+# then installs it from those repos in distro containers.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+env:
+  BASE_URL: https://silvieon.github.io/pqcgate
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: {go-version: '1.26.4'}
+      - id: v
+        name: Version from the tag; CHANGELOG must have it
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          grep -q "^## $v " CHANGELOG.md || { echo "CHANGELOG.md has no '## $v' section"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"; echo "V=$v" >> "$GITHUB_ENV"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm apt-utils createrepo-c
+      - name: Load signing keys
+        env:
+          PQC_GPG_SECRET: ${{ secrets.PKG_GPG_KEY }}
+          PQC_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+          PQC_APK_SECRET: ${{ secrets.PKG_APK_KEY }}
+        run: bash scripts/load-signing-keys.sh "$RUNNER_TEMP/keys" >> "$GITHUB_ENV"
+      - name: Build and sign
+        env: {GOTOOLCHAIN: go1.26.4}
+        run: bash scripts/build-release.sh "$V" "$RUNNER_TEMP/dist"
+      - name: Package site (signed apt, dnf, apk repos)
+        run: |
+          site=$RUNNER_TEMP/site; mkdir -p "$site"
+          if git fetch -q origin gh-pages; then git archive FETCH_HEAD | tar -x -C "$site"; fi
+          bash scripts/build-repo.sh "$site" "$RUNNER_TEMP/dist" "$BASE_URL"
+      - name: GitHub release
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          d=$RUNNER_TEMP/dist
+          awk -v h="## $V " 'index($0,h)==1{on=1; next} on && /^## /{exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          cat >> "$RUNNER_TEMP/notes.md" <<EOF
+
+          ### Install
+          From the signed package repositories (apt, dnf, apk, Scoop): $BASE_URL/ — or with the files below; see the [README](https://github.com/silvieon/pqcgate/blob/v$V/README.md#install). Check downloads with \`sha256sum -c SHA256SUMS\`.
+          EOF
+          files=("$d"/*.tar.gz "$d"/*.zip "$d"/*.deb "$d"/*.rpm "$d"/*.apk "$d"/SHA256SUMS)
+          pre=; case $V in *-*) pre=--prerelease ;; esac
+          if gh release view "v$V" >/dev/null 2>&1; then   # a re-run replaces the files
+            gh release upload "v$V" --clobber "${files[@]}"
+          else
+            gh release create "v$V" $pre --verify-tag --title "pqcgate $V" --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}"
+          fi
+      - name: Publish the site to gh-pages (a single commit, so the branch doesn't grow)
+        run: |
+          cd "$RUNNER_TEMP/site"
+          git init -q -b gh-pages && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+            commit -q -m "Package repositories: pqcgate $V"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+
+  smoke:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, images: 'debian:12 debian:13 ubuntu:22.04 ubuntu:24.04 fedora:42 rockylinux:9 alpine:3.22'}
+          - {runner: ubuntu-24.04-arm, images: 'debian:13 ubuntu:24.04 fedora:42 alpine:3.22'}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Wait for GitHub Pages to serve the new version
+        run: |
+          v=${{ needs.publish.outputs.version }}; deb=${v/-/\~}
+          for i in $(seq 60); do
+            curl -fsS "$BASE_URL/apt/dists/beta/main/binary-amd64/Packages" | grep -qx "Version: $deb" && exit 0
+            sleep 10
+          done
+          echo "Pages didn't serve $v within 10 minutes"; exit 1
+      - name: Install from the published repos
+        run: |
+          v=${{ needs.publish.outputs.version }}; rc=0
+          for img in ${{ matrix.images }}; do
+            docker run --rm -v "$PWD/test/integration:/t:ro" $img sh /t/repo.sh "$BASE_URL" beta "$v" || rc=1
+          done
+          exit $rc

@@ -65,6 +65,9 @@ jobs:
             docker run --rm -v "$RUNNER_TEMP/dist:/pkgs:ro" -v "$PWD/test/integration:/t:ro" $img sh /t/packages.sh || rc=1
           done
           exit $rc
+      - name: Signed apt/dnf/apk repos (throwaway keys; install, upgrade, prune)
+        if: matrix.os == 'ubuntu-24.04'
+        run: bash test/integration/repo-local.sh
       - name: GTK panel, XDG config and log reduction (Xvfb)
         if: runner.os == 'Linux'
         run: |
