@@ -1,0 +1,47 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64 arm64
+Codename: beta
+Components: main
+Date: Fri, 04 Dec 2026 17:12:19 +0000
+Description: pqcgate beta channel
+Label: pqcgate
+Origin: pqcgate
+Suite: beta
+MD5Sum:
+ b48bcd4a6087ee3e194ea7c478b70fc7              912 main/binary-amd64/Packages
+ a6a8fd4db609874a42f62dab11ab3047              640 main/binary-amd64/Packages.gz
+ d910ac82a662760da4ef437d8395b471              912 main/binary-arm64/Packages
+ 52cce846ceff5587a3ebf8f9a0fa522c              642 main/binary-arm64/Packages.gz
+SHA1:
+ e8c48974bfa36add55e8e04ce9201d13679b7e5b              912 main/binary-amd64/Packages
+ 86e3a1b54b8084061b739a48dc39b0b9544f202a              640 main/binary-amd64/Packages.gz
+ 8b78bed453488197aaa72ed7f91afc2cca772095              912 main/binary-arm64/Packages
+ 2ba2e3756579ed71b3194b2bff7f04c32cf7aa31              642 main/binary-arm64/Packages.gz
+SHA256:
+ 461f5084ee50512e7f358e3405a252bd77f61624ca1562b8f8f71a0694a678d9              912 main/binary-amd64/Packages
+ 090e912d79c0706f8c41e14056cc99af13305d24513c6e64a2b0b31d9d055bdc              640 main/binary-amd64/Packages.gz
+ c699ca4b4fb8ef645e32e1133c3d6f9ee5042a0b58976aed2eb2340fc0563cbd              912 main/binary-arm64/Packages
+ d3d08a495f17704ade47bc8235d2d2c6c135795355c75a1596837094eb618acb              642 main/binary-arm64/Packages.gz
+SHA512:
+ 201d371d16b20fada73d334af1e4888d0f9d57405914a57b974617a64e755055d8a3877519c3bf02bc7c363552d7629f7878627e91b795104600457635703ef8              912 main/binary-amd64/Packages
+ eb408269fbe40466344fef67564a3412b0a7e6af0390a0e31b733ec6b7aa97a59bd2affe9e1d7662a66850ef651dcba7c4a0aebe938adde796f9e4cf984ac6d6              640 main/binary-amd64/Packages.gz
+ 7ef54cc72f2d6d8f4af821710c45e7d8a553289c16188476f37c6965a33f0e7ff0b3c9287512bd4442b2a7751c4deac112bc838da0ccc8a1b0fc3c5fd166b0c1              912 main/binary-arm64/Packages
+ 8092f704517dbffa15900e66dfce5739d7de855806d16646f9d2179db649771ecc9d5691006a9b58e28e7f564381e9c3b51213753890b283de50999e3c6e43e5              642 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEEzRsMJ22kirbFD8iew/HyWaR4+p0FAmsS9HMACgkQw/HyWaR4
++p2GIg/+JXBPewJNTXNLCfS2SZXZB3GkJUQSnKlF1Kzxp7LVap5/hIzhNXXwi693
+38rNffLliDTBBz6TyF3yf28ALPmKYxvpmmXxKKKv0TeU285UAvLvXrs59OwQjV4i
+tjmp2swCwD2Sj3WKDhr1w8aMS+SccwNSzU6sKLyjTCHSUDRsLYllJt39TEINVMps
+zLMsAnh3MNSJ0zipUtiYOHvHa3n0UtiohXETS/C/W3lMPq65g2rtj6FTzkcm7B8f
+eY2kWISziPZ/PP0bsRYr4f2Sc7Pf20umZSq7QrDYJCLR3YRo01Opbkm9Vcxhq5ac
+L5aW2OCfvp+Bf88amwgMnp+2/t7Zv1MXkO2fvRSioc90iagfMXzzyk+7Nkag3XSh
+46lX68PLQ6UUpF4zNaA/yeyji6h+vKB9utxx5RlFQEkZiTko3WeMt5WKYb9w4BbQ
+MUVkJ/3GSW6qFKpOKGnv4Y4zi+BiwMNCyk77w+4JY4CkAb0DGPR5He+JZXIq5KzZ
+JwF0CGTYq4A67bRZ0yytEC8ZIM/FNTs7xF1bY8Yrnww+SVlJqGN2m16o2JcbD7mf
+Xvb51Mxq7fTopcfDiL48q8WdQcDA0lO8nWxuy1tj1WLaosn4DB53aUX+lTFB9uR0
+AeqGg2ntloSE1KNStxXa1rgNAfQMnDGDVfplzio4zRT7AxWzMJ0=
+=5cVY
+-----END PGP SIGNATURE-----
