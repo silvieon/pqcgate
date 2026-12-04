@@ -18,7 +18,7 @@ Signed package repositories, so upgrades come through the package manager.
   tag, not on a workstation. After publishing, the workflow installs the
   release from the live repos in distro containers on amd64 and arm64.
 - **The Scoop manifest** moved from the repository to the package site
-  (`scoop/pqcgate-beta.json`).
+  (`scoop/beta/pqcgate.json`; the app is called `pqcgate`).
 - **CI:** builds three versions signed with throwaway keys, serves them as
   local package sites, and in Debian 12/13, Ubuntu 22.04/24.04, Fedora 42,
   Rocky 9 and Alpine 3.22:

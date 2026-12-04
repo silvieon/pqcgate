@@ -94,7 +94,8 @@ The site is <https://silvieon.github.io/pqcgate/>, served from `gh-pages`:
 - `apt/`: one pool, suites `beta` and `stable`;
 - `rpm/<channel>/`: repodata with `repomd.xml.asc`, plus `pqcgate-<channel>.repo`;
 - `apk/<channel>/<arch>/`: signed `APKINDEX.tar.gz`;
-- `scoop/pqcgate-beta.json` (and `pqcgate.json` once there's a stable release);
+- `scoop/<channel>/pqcgate.json`: Scoop names the app after the file, so it is
+  always `pqcgate.json`;
 - the public keys.
 
 Every release goes to `beta`; a release without a prerelease part also goes

@@ -67,7 +67,7 @@ sudo apk update && sudo apk add pqcgate
 **Windows with Scoop** (CLI on PATH; then `pqcgate service install` as admin)
 
 ```powershell
-scoop install https://silvieon.github.io/pqcgate/scoop/pqcgate-beta.json
+scoop install https://silvieon.github.io/pqcgate/scoop/beta/pqcgate.json
 ```
 
 ### From the release files

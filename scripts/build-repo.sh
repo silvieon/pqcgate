@@ -57,10 +57,10 @@ i = dict(l.split(" = ", 1) for l in t.extractfile(".PKGINFO").read().decode().sp
 print(i["pkgname"] + "-" + i["pkgver"])' "$f")
     cp "$f" "$site/apk/$c/$a/$n.apk"
   done
+  # Scoop names the app after the manifest file, so every channel's file is
+  # pqcgate.json (scoop/beta/pqcgate.json installs an app called "pqcgate").
   if [ -f "$dist/scoop/pqcgate.json" ]; then
-    mkdir -p "$site/scoop"
-    [ $c = beta ] && cp "$dist/scoop/pqcgate.json" "$site/scoop/pqcgate-beta.json"
-    [ $c = stable ] && cp "$dist/scoop/pqcgate.json" "$site/scoop/pqcgate.json"
+    mkdir -p "$site/scoop/$c"; cp "$dist/scoop/pqcgate.json" "$site/scoop/$c/"
   fi
 done
 
