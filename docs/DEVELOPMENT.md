@@ -161,7 +161,9 @@ primary. The fingerprint users trust stays the same.
   the socket name too long and key generation fails with "No agent running".
 - **GitHub renames `~` in release file names**, so build-release.sh names the
   packages explicitly. The package metadata keeps the distro's spelling:
-  deb `0.2.0~beta.3`, rpm `0.2.0~beta.3`, apk `0.2.0_beta.3`.
+  deb `0.2.0~beta.3`, rpm `0.2.0~beta.3`, apk `0.2.0_beta3`. apk needs that
+  dot-free form to order prereleases (`_beta.2` and `_beta.3` compare wrong),
+  so build-release.sh gives nfpm a split version for the .apk.
 - **bench.sh:** the port counter must live outside `$(...)` subshells.
 
 ## Ideas for later

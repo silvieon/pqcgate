@@ -31,6 +31,8 @@ keep=${KEEP:-10}
 v=$(cd "$dist" && ls pqcgate_*_amd64.deb | sed -E 's/^pqcgate_(.*)_amd64\.deb$/\1/')
 case $v in *-*) channels=beta ;; *) channels="beta stable" ;; esac
 echo "adding $v to $site (channels: $channels)"
+# The apk version nfpm writes (see build-release.sh): 0.2.0-beta.3 -> 0.2.0_beta3.
+apkver() { case $1 in *-*) p=${1#*-}; echo "${1%%-*}_${p//./}" ;; *) echo "$1" ;; esac; }
 gpgs() { gpg --batch --yes --local-user "$key" --digest-algo SHA512 "$@"; }
 
 # Public keys, Jekyll off, landing page.
@@ -75,7 +77,7 @@ print("\n".join(vs[:-int(sys.argv[1])]))' "$keep")
 for o in $old; do
   echo "pruning $o"
   find "$site/apt" "$site/rpm" "$site/apk" -type f \
-    \( -name "pqcgate_${o}_*" -o -name "pqcgate-$o.*" -o -name "pqcgate-${o//-/_}.apk" \) -delete
+    \( -name "pqcgate_${o}_*" -o -name "pqcgate-$o.*" -o -name "pqcgate-$(apkver "$o").apk" \) -delete
 done
 
 # apt: one pool; the stable suite lists only versions without "~" (Debian's

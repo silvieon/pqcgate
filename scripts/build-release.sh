@@ -55,6 +55,13 @@ with zipfile.ZipFile(n+".zip","w",zipfile.ZIP_DEFLATED) as z:
     # nfpm doesn't expand variables in contents paths, so fill them in here.
     sed -e "s#\${STAGE}#$(winpath "$stage")#g" -e "s#\${GOARCH}#$arch#g" -e "s#\${VERSION}#$v#g" \
       packaging/nfpm.yaml > "$stage/nfpm.yaml"
+    # apk only orders prereleases written "_beta3" (no dot), so its config gets
+    # the version split up: 0.2.0-beta.3 -> version 0.2.0, prerelease beta3.
+    case $v in
+      *-*) pre=${v#*-}; sed -e "s#^version: .*#version: ${v%%-*}\nprerelease: ${pre//./}#" \
+             -e "s#^version_schema: .*#version_schema: none#" "$stage/nfpm.yaml" > "$stage/nfpm-apk.yaml" ;;
+      *) cp "$stage/nfpm.yaml" "$stage/nfpm-apk.yaml" ;;
+    esac
     # Explicit file names: nfpm's default ones contain "~" (deb/rpm prerelease
     # versions), which GitHub silently renames on upload. The package metadata
     # keeps the proper version either way.
@@ -65,7 +72,8 @@ with zipfile.ZipFile(n+".zip","w",zipfile.ZIP_DEFLATED) as z:
         rpm) f=pqcgate-$v.$rarch.rpm ;;
         apk) f=pqcgate_${v}_$rarch.apk ;;
       esac
-      "$nfpm" package -f "$(winpath "$stage/nfpm.yaml")" -p $p -t "$(winpath "$dist/$f")" >/dev/null
+      cfg=$stage/nfpm.yaml; [ $p = apk ] && cfg=$stage/nfpm-apk.yaml
+      "$nfpm" package -f "$(winpath "$cfg")" -p $p -t "$(winpath "$dist/$f")" >/dev/null
     done
     if [ -n "${PQC_GPG_KEY_ID:-}" ]; then
       rpmsign --define "_gpg_name $PQC_GPG_KEY_ID" --addsign "$dist/pqcgate-$v.$rarch.rpm" >/dev/null
