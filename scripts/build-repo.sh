@@ -44,8 +44,16 @@ mkdir -p "$site/apt/pool/main/p/pqcgate"
 cp "$dist"/pqcgate_"$v"_*.deb "$site/apt/pool/main/p/pqcgate/"
 for c in $channels; do
   mkdir -p "$site/rpm/$c"; cp "$dist"/pqcgate-"$v".*.rpm "$site/rpm/$c/"
+  # apk fetches <pkgname>-<pkgver>.apk (e.g. pqcgate-0.2.0_beta.3.apk), so the
+  # site uses that name, read from the package's own .PKGINFO.
   for f in "$dist"/pqcgate_"$v"_*.apk; do
-    a=${f##*/pqcgate_"$v"_}; a=${a%.apk}; mkdir -p "$site/apk/$c/$a"; cp "$f" "$site/apk/$c/$a/"
+    a=${f##*/pqcgate_"$v"_}; a=${a%.apk}; mkdir -p "$site/apk/$c/$a"
+    n=$(python3 -c '
+import gzip, io, sys, tarfile
+t = tarfile.open(fileobj=io.BytesIO(gzip.decompress(open(sys.argv[1], "rb").read())), ignore_zeros=True)
+i = dict(l.split(" = ", 1) for l in t.extractfile(".PKGINFO").read().decode().splitlines() if " = " in l)
+print(i["pkgname"] + "-" + i["pkgver"])' "$f")
+    cp "$f" "$site/apk/$c/$a/$n.apk"
   done
   if [ -f "$dist/scoop/pqcgate.json" ]; then
     mkdir -p "$site/scoop"
@@ -66,7 +74,8 @@ vs = sorted(sys.stdin.read().split(), key=k)
 print("\n".join(vs[:-int(sys.argv[1])]))' "$keep")
 for o in $old; do
   echo "pruning $o"
-  find "$site/apt" "$site/rpm" "$site/apk" -type f \( -name "pqcgate_${o}_*" -o -name "pqcgate-$o.*" \) -delete
+  find "$site/apt" "$site/rpm" "$site/apk" -type f \
+    \( -name "pqcgate_${o}_*" -o -name "pqcgate-$o.*" -o -name "pqcgate-${o//-/_}.apk" \) -delete
 done
 
 # apt: one pool; the stable suite lists only versions without "~" (Debian's

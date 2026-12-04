@@ -51,7 +51,7 @@ t "stable rpm and apk hold 0.9.0 only" "[ \$(ls $s3/rpm/stable/*.rpm | wc -l) = 
 t "InRelease signed by the subkey" "gpgv --keyring $s3/pqcgate.gpg $s3/apt/dists/beta/InRelease 2>&1 | grep -q 'Good signature'"
 t "repomd.xml signature verifies" "gpgv --keyring $s3/pqcgate.gpg $s3/rpm/beta/repodata/repomd.xml.asc $s3/rpm/beta/repodata/repomd.xml 2>/dev/null"
 t "no Scoop manifest without Windows builds" "[ ! -e $s3/scoop ]"
-t "KEEP=1 prunes the older versions" "! find $s4 -name '*0.9.0-beta*' | grep -q . && [ \$(grep -c '^Version:' $s4/apt/dists/beta/$pk) = 1 ]"
+t "KEEP=1 prunes the older versions" "! find $s4 -name '*0.9.0?beta*' | grep -q . && [ \$(grep -c '^Version:' $s4/apt/dists/beta/$pk) = 1 ]"
 t "landing page has the base URL" "grep -q '$url/s3/apt' $s3/index.html"
 
 python3 -m http.server $port --bind 127.0.0.1 --directory "$w/www" >/dev/null 2>&1 & srv=$!
