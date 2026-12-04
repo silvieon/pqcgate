@@ -45,7 +45,7 @@ cp "$dist"/pqcgate_"$v"_*.deb "$site/apt/pool/main/p/pqcgate/"
 for c in $channels; do
   mkdir -p "$site/rpm/$c"; cp "$dist"/pqcgate-"$v".*.rpm "$site/rpm/$c/"
   for f in "$dist"/pqcgate_"$v"_*.apk; do
-    a=${f##*_}; a=${a%.apk}; mkdir -p "$site/apk/$c/$a"; cp "$f" "$site/apk/$c/$a/"
+    a=${f##*/pqcgate_"$v"_}; a=${a%.apk}; mkdir -p "$site/apk/$c/$a"; cp "$f" "$site/apk/$c/$a/"
   done
   if [ -f "$dist/scoop/pqcgate.json" ]; then
     mkdir -p "$site/scoop"

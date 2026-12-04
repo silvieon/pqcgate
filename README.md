@@ -6,7 +6,7 @@ STARTTLS-family protocols, DNS (DNSSEC) and Kerberos, with one shared policy ove
 all of them: per-protocol switches, an opt-in global switch, a domain/IP
 allowlist, schedules driven by the system clock, and one JSON event log.
 
-> **Status: beta (`v0.2.0-beta.2`).** It has been tested against real Postfix,
+> **Status: beta (`v0.2.0-beta.3`).** It has been tested against real Postfix,
 > Dovecot, BIND, Unbound and MIT Kerberos, and the attack bench passes. It has
 > not yet been run against real Prosody, OpenLDAP or strongSwan, and its arm64
 > builds have never been run (see [Testing](#testing)). Start every switch in
@@ -20,49 +20,86 @@ including the hybrid ML-KEM groups, comes from Go 1.26's `crypto/tls`.
 Every route below sets up the service, the `pqcgate` account and an example
 config at `/etc/pqcgate/pqcgate.yaml` (Windows: `C:\ProgramData\pqcgate\pqcgate.yaml`).
 It never overwrites a config you've edited, and it **doesn't start the
-gateway** until you've edited the config. All files are on the
-[Releases](https://github.com/silvieon/pqcgate/releases) page; check them
-against `SHA256SUMS`.
+gateway** until you've edited the config.
 
-**Debian / Ubuntu** (`.deb`, amd64 or arm64)
+### From the signed package repositories (recommended)
 
-```sh
-sudo apt install ./pqcgate_0.2.0-beta.2_amd64.deb
+Packages are served from <https://silvieon.github.io/pqcgate/>, so upgrades
+come through `apt upgrade`, `dnf upgrade` or `apk upgrade`. There are two
+channels: `beta` gets every release, including prereleases, and `stable` gets
+only final releases. Until 0.2.0 is final, only `beta` exists.
+
+The apt and dnf repos are signed with this GPG key. Check its fingerprint
+before you trust it:
+
+```
+pqcgate packages <silvieon@proton.me>
+07F3 E61E 2F66 6B58 F13C  0346 8C09 BE45 0C21 DC97
 ```
 
-**Fedora / RHEL / Rocky** (`.rpm`)
+The Alpine repo is signed with the RSA key `pqcgate-packages.rsa.pub`. Both
+keys are also in [packaging/keys/](packaging/keys/).
+
+**Debian / Ubuntu**
 
 ```sh
-sudo dnf install ./pqcgate-0.2.0-beta.2.x86_64.rpm
+sudo install -d /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/pqcgate.gpg https://silvieon.github.io/pqcgate/pqcgate.gpg
+echo "deb [signed-by=/etc/apt/keyrings/pqcgate.gpg] https://silvieon.github.io/pqcgate/apt beta main" | sudo tee /etc/apt/sources.list.d/pqcgate.list
+sudo apt update && sudo apt install pqcgate
 ```
 
-**Alpine** (`.apk`, OpenRC service; the package isn't signed)
+**Fedora / RHEL / Rocky** (dnf asks you to confirm the key's fingerprint on first use)
 
 ```sh
-sudo apk add --allow-untrusted ./pqcgate_0.2.0-beta.2_x86_64.apk
+sudo curl -fsSLo /etc/yum.repos.d/pqcgate-beta.repo https://silvieon.github.io/pqcgate/rpm/pqcgate-beta.repo
+sudo dnf install pqcgate
 ```
+
+**Alpine** (OpenRC service)
+
+```sh
+wget -qO- https://silvieon.github.io/pqcgate/pqcgate-packages.rsa.pub | sudo tee /etc/apk/keys/pqcgate-packages.rsa.pub >/dev/null
+echo "https://silvieon.github.io/pqcgate/apk/beta" | sudo tee -a /etc/apk/repositories
+sudo apk update && sudo apk add pqcgate
+```
+
+**Windows with Scoop** (CLI on PATH; then `pqcgate service install` as admin)
+
+```powershell
+scoop install https://silvieon.github.io/pqcgate/scoop/pqcgate-beta.json
+```
+
+### From the release files
+
+All files are on the [Releases](https://github.com/silvieon/pqcgate/releases)
+page. Check them against `SHA256SUMS`. The `.rpm` and `.apk` files are signed
+with the keys above. In the commands below, replace `VERSION` with the release
+(for example `0.2.0-beta.3`).
+
+- **Debian / Ubuntu:** `sudo apt install ./pqcgate_VERSION_amd64.deb`
+- **Fedora / RHEL / Rocky:** `sudo dnf install ./pqcgate-VERSION.x86_64.rpm`
+- **Alpine:** with the key installed as above, `sudo apk add ./pqcgate_VERSION_x86_64.apk`
 
 **Any other Linux** (systemd, OpenRC, or no init system), from the `.tar.gz`
 
 ```sh
-tar xzf pqcgate-0.2.0-beta.2-linux-amd64.tar.gz && cd pqcgate-0.2.0-beta.2-linux-amd64
+tar xzf pqcgate-VERSION-linux-amd64.tar.gz && cd pqcgate-VERSION-linux-amd64
 sudo ./install.sh                # options: --start, --config FILE, --prefix DIR, --uninstall [--purge]
 ```
 
 **Windows** (service), from the `.zip`, in an elevated PowerShell
 
 ```powershell
-Expand-Archive pqcgate-0.2.0-beta.2-windows-amd64.zip .; cd pqcgate-0.2.0-beta.2-windows-amd64
+Expand-Archive pqcgate-VERSION-windows-amd64.zip .; cd pqcgate-VERSION-windows-amd64
 powershell -ExecutionPolicy Bypass -File .\install.ps1     # options: -Start, -Config FILE, -Uninstall [-Purge]
 ```
 
-**Windows with Scoop** (CLI on PATH; then `pqcgate service install` as admin)
+arm64 files are next to the amd64 ones (`arm64` for deb, `aarch64` for rpm and apk).
 
-```powershell
-scoop install https://raw.githubusercontent.com/silvieon/pqcgate/main/packaging/scoop/pqcgate.json
-```
+### From source
 
-**From source** (Go 1.26 or newer; binary only):
+Go 1.26 or newer; this installs the binary only:
 `go install github.com/silvieon/pqcgate/cmd/pqcgate@latest`
 
 Then edit the config, run `pqcgate check -c <config>`, and start the service

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.0-beta.3 (2026-12-04)
+
+Signed package repositories, so upgrades come through the package manager.
+
+- **Package repositories** at <https://silvieon.github.io/pqcgate/> for apt,
+  dnf and apk, plus a Scoop manifest. There are two channels: `beta` gets
+  every release, and `stable` gets only final releases. The README has the
+  setup for each distro.
+- **Signing:**
+  - apt `InRelease`, dnf `repomd.xml` and every `.rpm` are signed with GPG key
+    `07F3 E61E 2F66 6B58 F13C  0346 8C09 BE45 0C21 DC97`;
+  - every `.apk` and `APKINDEX` is signed with the RSA key
+    `pqcgate-packages.rsa.pub`;
+  - the public keys are in `packaging/keys/`.
+- **Releases are now built, signed and published by GitHub Actions** from the
+  tag, not on a workstation. After publishing, the workflow installs the
+  release from the live repos in distro containers on amd64 and arm64.
+- **The Scoop manifest** moved from the repository to the package site
+  (`scoop/pqcgate-beta.json`).
+- **CI:** builds three versions signed with throwaway keys, serves them as
+  local package sites, and in Debian 12/13, Ubuntu 22.04/24.04, Fedora 42,
+  Rocky 9 and Alpine 3.22:
+  - installs beta.1, then upgrades to beta.2 and to the final release;
+  - checks that apt and apk refuse the repo until its key is installed;
+  - checks the stable channel and pruning.
+
 ## 0.2.0-beta.2 (2026-12-03)
 
 Installation is now done by scripts and packages.
