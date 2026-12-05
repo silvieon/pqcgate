@@ -373,29 +373,105 @@ off by default.
 ## Windows app (`pqcgate-ui`)
 
 A native Windows window, built from the standard Win32 controls, so it looks
-and behaves like any other Windows tool. It's in the zip, in Scoop, and in the
-Start menu as **PQC Gate**. A sidebar switches between these pages:
+and behaves like any other Windows tool. It comes with every Windows install
+(zip, Scoop, `install.ps1`).
+
+**Opening it:** Start menu > **PQC Gate**, or run `pqcgate-ui.exe`.
+(`pqcgate.exe` is the command-line program; double-clicking it only flashes a
+console window.) Only one copy runs per user: opening it again brings up the
+window that's already open.
+
+**First run:** with no config yet, the setup assistant opens by itself. It
+asks:
+
+1. this computer (a Windows service) or just you;
+2. which service to protect (inbound SMTP, submission, IMAP, ...);
+3. the addresses: where the gateway listens, and where the real server
+   moves to;
+4. a certificate: yours, or a self-signed one for testing;
+5. how strict to start (report is recommended).
+
+It shows the config before writing it. Then it writes the config and installs
+and starts the service, with a single UAC prompt. You can run it again later
+from **File > Setup assistant**.
+
+### The window
+
+```
++-----------------------------------------------------------------------+
+| File  Gateway  Help                                                   |
++--------------+--------------------------------------------------------+
+| Overview     |                                                        |
+| Switches     |   the selected page                                    |
+| Allowlist    |                                                        |
+| Listeners    |                                                        |
+| Logging      |                                                        |
+| Activity     |                                                        |
++--------------+--------------------------------------------------------+
+| last message                               [Revert] [Save and reload] |
++-----------------------------------------------------------------------+
+| gateway state      | service state     | config file (click: Explorer) |
++-----------------------------------------------------------------------+
+```
+
+The sidebar on the left switches pages (click, or the arrow keys):
 
 - **Overview:** service state, gateway version, the config in use, the clock,
-  log mode, session counters and listeners. When the gateway is down, buttons
-  to start it or to turn on the status endpoint.
-- **Switches:** a mode per switch next to the mode in effect now. Raising the
-  global switch asks first.
-- **Allowlist:** domains and networks.
-- **Listeners:** add, edit and remove listeners. The editor fills in the usual
-  addresses for each protocol and only asks for what that protocol needs.
+  log mode, session counters and listeners. When the gateway is down, it has
+  **Start the gateway** and, if the config has none, **Turn on the status
+  endpoint** (the app needs it to see the gateway).
+- **Switches:** a mode (off, report, enforce) per switch, next to the mode in
+  effect now. Raising the global switch asks first.
+- **Allowlist:** add and remove domains and networks.
+- **Listeners:** **Add**, **Edit** and **Remove**. The editor fills in the
+  usual addresses for each protocol and only asks for what that protocol
+  needs.
 - **Logging:** everything in [Logging](#logging-and-log-reduction), plus the
   reduction counters.
-- **Activity:** recent decisions, with a verdict filter and pause.
+- **Activity:** recent decisions, with a verdict filter and **Pause**.
 
-**Save and reload** checks the edited file with the gateway's own parser and
-won't save a file `pqcgate check` would refuse. It keeps the previous version
-as `.bak`, writes atomically, then asks the gateway to reload. Comments, blank
-lines, aligned columns and hand-wrapped lines are kept. Only the lines that
-changed are rewritten.
+Edits aren't written until you click **Save and reload** (Ctrl+S).
+**Revert** throws them away. Saving checks the file with the gateway's own
+parser, and won't save a file `pqcgate check` would refuse. It keeps the
+previous version as `.bak`, writes atomically, then asks the gateway to
+reload. Comments, blank lines, aligned columns and hand-wrapped lines are
+kept; only the lines that changed are rewritten. Closing the window keeps
+unsaved edits (the app stays in the notification area); **File > Exit** asks
+before throwing them away.
 
-The app runs as you, not as an administrator. Windows asks for administrator
-approval (UAC) only for:
+The status bar at the bottom shows whether the gateway is reachable, the
+service's state, and the config file in use. Click the file name to show it
+in Explorer.
+
+### Menus
+
+| Menu | Items |
+|---|---|
+| **File** | Setup assistant; Open a config file (edit another file); Show the config folder; Save and reload (Ctrl+S); Revert to the saved file; Show in the notification area at sign-in; Exit |
+| **Gateway** | Start, Stop, Restart; Install as a Windows service; Uninstall the Windows service; Open the event log |
+| **Help** | Documentation (this page); About PQC Gate |
+
+Every menu has the usual Alt keys (Alt+F, Alt+G, Alt+H).
+
+With the system config (`C:\ProgramData\pqcgate`), the Gateway menu controls
+the `pqcgate` service. With a per-user config (`%APPDATA%\pqcgate`), Start
+runs the gateway in your session, without a service, until you stop it or
+exit the app.
+
+### Notification area
+
+Closing the window (X) keeps PQC Gate running as an icon in the notification
+area. **File > Exit** quits it. The icon is green when a switch is enforcing,
+blue when only reporting, and grey when the gateway is down, and a balloon
+says when that changes. Click the icon to open the window. Right-click it for
+Open PQC Gate, Start the gateway, Stop the gateway and Exit. With **File >
+Show in the notification area at sign-in** checked, the app starts there
+(`--tray`) when you sign in.
+
+### Administrator rights
+
+The app runs as you, not as an administrator. Windows asks for approval (UAC)
+only for:
 
 - saving `C:\ProgramData\pqcgate\pqcgate.yaml`;
 - installing, starting, stopping or removing the service.
@@ -403,33 +479,14 @@ approval (UAC) only for:
 The elevated part (`pqcgate-ui.exe --elevated-job`) only ever writes that one
 config path and files under `C:\ProgramData\pqcgate`.
 
-**Gateway menu:** start, stop and restart; install and uninstall the service;
-open the event log. With a per-user config (`%APPDATA%\pqcgate`), Start runs
-the gateway in your session, without a service, until you stop it or quit the
-app.
-
-**Notification area:** closing the window keeps the app in the notification
-area. The icon is green when enforcing, blue when only reporting, grey when
-the gateway is down, and a balloon reports changes. File > Start at sign-in
-starts the app there when you sign in (`--tray`). Only one copy runs per user:
-starting it again brings up the open window.
-
-**Setup assistant:** opens on first run, when there's no config, or from
-File. It asks:
-
-1. this computer (service) or just you;
-2. which service to protect;
-3. the addresses;
-4. a certificate: yours, or a self-signed one for testing;
-5. how strict to start (report is recommended).
-
-It shows the config before writing it. Then it writes the config and installs
-and starts the service, with a single UAC prompt.
+### Command line
 
 ```powershell
 pqcgate-ui                       # the installed service's config, else the usual search order
-pqcgate-ui -c D:\pqc\test.yaml --page switches
-pqcgate-ui --setup               # also: --tray, --status 127.0.0.1:8787
+pqcgate-ui -c D:\pqc\test.yaml --page switches   # pages: overview switches allowlist listeners logging activity
+pqcgate-ui --setup                # open the setup assistant
+pqcgate-ui --tray                 # start in the notification area, no window
+pqcgate-ui --status 127.0.0.1:8787   # another status endpoint than the config's status.listen
 ```
 
 ## Linux app (`pqcgate-ui`)
