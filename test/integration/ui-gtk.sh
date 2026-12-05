@@ -176,5 +176,5 @@ write_cfg "  reduction: none"; sed -i 's/127.0.0.1:3787/0.0.0.0:3787/' $CFG
 $B/pqcgate check -c $CFG 2>&1 | grep -q loopback && ok "non-loopback status endpoint refused" || bad "status endpoint exposure not refused"
 
 kill $GW 2>/dev/null; wait $GW 2>/dev/null
-echo "=== $PRETTY_NAME GTK panel + log reduction: $PASS passed, $FAIL failed ==="
+echo "=== $PRETTY_NAME desktop app + log reduction: $PASS passed, $FAIL failed ==="
 [ $FAIL = 0 ]

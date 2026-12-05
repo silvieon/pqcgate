@@ -46,12 +46,12 @@ s2=$w/www/s2 s3=$w/www/s3 s4=$w/www/s4
 pk=main/binary-amd64/Packages
 t "prerelease-only site has no stable channel" "[ ! -e $s2/apt/dists/stable ] && [ ! -e $s2/rpm/stable ] && [ ! -e $s2/apk/stable ]"
 t "stable apt suite lists 0.9.0 only" "grep -qx 'Version: 0.9.0' $s3/apt/dists/stable/$pk && ! grep -q '~' $s3/apt/dists/stable/$pk"
-t "beta apt suite lists all three versions" "[ \$(grep -c '^Version:' $s3/apt/dists/beta/$pk) = 3 ]"
-t "stable rpm and apk hold 0.9.0 only" "[ \$(ls $s3/rpm/stable/*.rpm | wc -l) = 1 ] && [ \$(ls $s3/apk/stable/x86_64/*.apk | wc -l) = 1 ]"
+t "beta apt suite lists all three versions of pqcgate and pqcgate-ui" "[ \$(grep -cx 'Package: pqcgate' $s3/apt/dists/beta/$pk) = 3 ] && [ \$(grep -cx 'Package: pqcgate-ui' $s3/apt/dists/beta/$pk) = 3 ]"
+t "stable rpm and apk hold 0.9.0 only (pqcgate and pqcgate-ui)" "[ \$(ls $s3/rpm/stable/*.rpm | wc -l) = 2 ] && [ \$(ls $s3/apk/stable/x86_64/*.apk | wc -l) = 2 ] && ! ls $s3/rpm/stable $s3/apk/stable/x86_64 | grep -q beta"
 t "InRelease signed by the subkey" "gpgv --keyring $s3/pqcgate.gpg $s3/apt/dists/beta/InRelease 2>&1 | grep -q 'Good signature'"
 t "repomd.xml signature verifies" "gpgv --keyring $s3/pqcgate.gpg $s3/rpm/beta/repodata/repomd.xml.asc $s3/rpm/beta/repodata/repomd.xml 2>/dev/null"
 t "no Scoop manifest without Windows builds" "[ ! -e $s3/scoop ]"
-t "KEEP=1 prunes the older versions" "! find $s4 -name '*0.9.0?beta*' | grep -q . && [ \$(grep -c '^Version:' $s4/apt/dists/beta/$pk) = 1 ]"
+t "KEEP=1 prunes the older versions" "! find $s4 -name '*0.9.0?beta*' | grep -q . && [ \$(grep -c '^Version:' $s4/apt/dists/beta/$pk) = 2 ]"
 t "landing page has the base URL" "grep -q '$url/s3/apt' $s3/index.html"
 
 python3 -m http.server $port --bind 127.0.0.1 --directory "$w/www" >/dev/null 2>&1 & srv=$!
