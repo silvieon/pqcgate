@@ -12,7 +12,9 @@ allowlist, schedules driven by the system clock, and one JSON event log.
 > builds have never been run (see [Testing](#testing)). Start every switch in
 > `report` mode.
 
-Single static Go binary for Linux and Windows (the optional panel is Python + GTK 4). No OpenSSL dependency: TLS,
+Single static Go binary for Linux and Windows. An optional desktop app comes
+with it: [native Win32](#windows-app-pqcgate-ui) on Windows, and
+[Python + GTK 4](#gtk-panel-pqcgate-gtk) on Linux. No OpenSSL dependency: TLS,
 including the hybrid ML-KEM groups, comes from Go 1.26's `crypto/tls`.
 
 ## Install
@@ -64,11 +66,16 @@ echo "https://silvieon.github.io/pqcgate/apk/beta" | sudo tee -a /etc/apk/reposi
 sudo apk update && sudo apk add pqcgate
 ```
 
-**Windows with Scoop** (CLI on PATH; then `pqcgate service install` as admin)
+**Windows with Scoop**
 
 ```powershell
 scoop install https://silvieon.github.io/pqcgate/scoop/beta/pqcgate.json
 ```
+
+Then open **PQC Gate** from the Start menu. Its setup assistant writes a
+config and installs the service (see [Windows app](#windows-app-pqcgate-ui)).
+`pqcgate.exe` itself is a command-line program: double-clicking it only
+flashes a console window.
 
 ### From the release files
 
@@ -94,6 +101,10 @@ sudo ./install.sh                # options: --start, --config FILE, --prefix DIR
 Expand-Archive pqcgate-VERSION-windows-amd64.zip .; cd pqcgate-VERSION-windows-amd64
 powershell -ExecutionPolicy Bypass -File .\install.ps1     # options: -Start, -Config FILE, -Uninstall [-Purge]
 ```
+
+This also installs the desktop app, with a **PQC Gate** Start menu entry for
+all users. Or skip the script: run `pqcgate-ui.exe` from the extracted folder,
+and its setup assistant does the same job.
 
 arm64 files are next to the amd64 ones (`arm64` for deb, `aarch64` for rpm and apk).
 
@@ -356,6 +367,68 @@ check enforces this), refuses requests whose Host header isn't a loopback name
 `X-Pqcgate` header and no `Origin` (blocking a web page that tries it). It's
 off by default.
 
+## Windows app (`pqcgate-ui`)
+
+A native Windows window, built from the standard Win32 controls, so it looks
+and behaves like any other Windows tool. It's in the zip, in Scoop, and in the
+Start menu as **PQC Gate**. A sidebar switches between these pages:
+
+- **Overview:** service state, gateway version, the config in use, the clock,
+  log mode, session counters and listeners. When the gateway is down, buttons
+  to start it or to turn on the status endpoint.
+- **Switches:** a mode per switch next to the mode in effect now. Raising the
+  global switch asks first.
+- **Allowlist:** domains and networks.
+- **Listeners:** add, edit and remove listeners. The editor fills in the usual
+  addresses for each protocol and only asks for what that protocol needs.
+- **Logging:** everything in [Logging](#logging-and-log-reduction), plus the
+  reduction counters.
+- **Activity:** recent decisions, with a verdict filter and pause.
+
+**Save and reload** checks the edited file with the gateway's own parser and
+won't save a file `pqcgate check` would refuse. It keeps the previous version
+as `.bak`, writes atomically, then asks the gateway to reload. Comments, blank
+lines, aligned columns and hand-wrapped lines are kept. Only the lines that
+changed are rewritten.
+
+The app runs as you, not as an administrator. Windows asks for administrator
+approval (UAC) only for:
+
+- saving `C:\ProgramData\pqcgate\pqcgate.yaml`;
+- installing, starting, stopping or removing the service.
+
+The elevated part (`pqcgate-ui.exe --elevated-job`) only ever writes that one
+config path and files under `C:\ProgramData\pqcgate`.
+
+**Gateway menu:** start, stop and restart; install and uninstall the service;
+open the event log. With a per-user config (`%APPDATA%\pqcgate`), Start runs
+the gateway in your session, without a service, until you stop it or quit the
+app.
+
+**Notification area:** closing the window keeps the app in the notification
+area. The icon is green when enforcing, blue when only reporting, grey when
+the gateway is down, and a balloon reports changes. File > Start at sign-in
+starts the app there when you sign in (`--tray`). Only one copy runs per user:
+starting it again brings up the open window.
+
+**Setup assistant:** opens on first run, when there's no config, or from
+File. It asks:
+
+1. this computer (service) or just you;
+2. which service to protect;
+3. the addresses;
+4. a certificate: yours, or a self-signed one for testing;
+5. how strict to start (report is recommended).
+
+It shows the config before writing it. Then it writes the config and installs
+and starts the service, with a single UAC prompt.
+
+```powershell
+pqcgate-ui                       # the installed service's config, else the usual search order
+pqcgate-ui -c D:\pqc\test.yaml --page switches
+pqcgate-ui --setup               # also: --tray, --status 127.0.0.1:8787
+```
+
 ## GTK panel (`pqcgate-gtk`)
 
 A small GTK 4 window (Python + PyGObject) with five pages:
@@ -412,14 +485,19 @@ straight away. Changed listen addresses need a restart.
 
 ## Windows service
 
-`install.ps1` (see [Install](#install)) copies `pqcgate.exe` to
-`C:\Program Files\pqcgate` and puts it on PATH. It writes the example config
+The [Windows app](#windows-app-pqcgate-ui) does everything in this section from
+its Gateway menu and setup assistant. From the command line:
+
+`install.ps1` (see [Install](#install)) copies `pqcgate.exe` and
+`pqcgate-ui.exe` to `C:\Program Files\pqcgate`, adds a Start menu entry,
+and puts the folder on PATH. It writes the example config
 to `C:\ProgramData\pqcgate\pqcgate.yaml` with Windows paths, and limits
 that folder to Administrators and SYSTEM, because the service runs as
 LocalSystem. It then registers the `pqcgate` service. The service stays
 **Manual** until you start it with `-Start`, after which it's Automatic.
-Rerunning the script upgrades in place: it stops the service, replaces the
-binary, keeps the config, and restarts the service if it was running.
+Rerunning the script upgrades in place: it stops the service and closes the app,
+replaces the binaries, keeps the config, and restarts the service if it was
+running.
 
 Without the script, the service is the binary's own subcommand (elevated):
 
@@ -519,6 +597,11 @@ Not tested:
 - arm64 builds were cross-compiled but not run.
 - The GTK panel on Windows or macOS. It's tested on Linux only. GTK and
   PyGObject exist for both (MSYS2, Homebrew), but nobody has tried them.
+- The Windows app's UAC steps: saving the ProgramData config, service
+  actions, and the "this computer" setup. They need someone to click the UAC
+  prompt, so neither CI nor the non-elevated local run covers them. CI's
+  `install-windows.ps1` covers installing the app and upgrading while it's
+  open.
 
 ## Limitations
 

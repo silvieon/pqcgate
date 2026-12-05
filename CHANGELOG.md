@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+A native Windows app.
+
+- **`pqcgate-ui.exe`** (Start menu: **PQC Gate**) is a Win32 window, with a
+  page each for:
+  - overview;
+  - switches;
+  - allowlist;
+  - listeners, with an add/edit dialog;
+  - logging;
+  - activity.
+
+  It also has a notification-area icon that shows enforce, report or down,
+  and service control from the Gateway menu. It runs as the user. Windows asks
+  for administrator approval (UAC) only to save the ProgramData config or to
+  change the service.
+- **Setup assistant** on first run. It writes a commented config for one
+  listener (with a self-signed certificate if wanted), then installs and
+  starts the service. Choose "just for me" to try it without a service.
+- **Saves keep the file's formatting.** An edit rewrites only the lines that
+  changed; comments, blank lines, aligned columns and wrapped lines stay as
+  they were. Every save is checked with the gateway's own parser first.
+- The zip, Scoop and install.ps1 ship the app. install.ps1 adds a Start menu
+  entry, closes a running copy before upgrading, and removes both on
+  uninstall.
+- `pqcgate.exe` is still the console program. The README now says so, because
+  double-clicking it only flashes a console window.
+
 ## 0.2.0-beta.3 (2026-12-04)
 
 Signed package repositories, so upgrades come through the package manager.

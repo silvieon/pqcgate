@@ -3,19 +3,13 @@ package main
 import (
 	"fmt"
 	"os"
+
+	"github.com/silvieon/pqcgate/internal/confpath"
 )
 
-// defaultConfigPath is the first config file that exists among
-// configCandidates(), or the system-wide location when none exists yet.
-func defaultConfigPath() string {
-	c := configCandidates()
-	for _, p := range c {
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			return p
-		}
-	}
-	return c[len(c)-1]
-}
+func defaultConfigPath() string { return confpath.Default() }
+
+func configCandidates() []string { return confpath.Candidates() }
 
 func cmdConfigPath(args []string) error {
 	used := defaultConfigPath()

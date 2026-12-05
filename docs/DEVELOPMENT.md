@@ -4,9 +4,16 @@
 
 ```
 cmd/pqcgate/        CLI: run, check, status, probe, report, config-path, service (Windows)
-  confpath.go       config search (XDG on Linux, APPDATA/ProgramData on Windows)
+  confpath.go       config search (wraps internal/confpath)
   os_unix.go / os_windows.go   SIGHUP, Windows service (service-run subcommand)
 cmd/pqcadv/         attacker for the bench; CheckLocal refuses public addresses
+cmd/pqcgate-ui/     Windows desktop app (Win32 controls via github.com/tailscale/walk):
+                    app (window, menus, save, gateway control), pages, listener dialog,
+                    setup assistant, tray; helper_windows.go = the elevated half (UAC)
+internal/uicore/    UI logic with no UI code, tested on every OS: comment-keeping YAML
+                    edits, validation, safe writes, first config, status client, icon
+internal/confpath/  config search order, shared by the CLI and the app
+internal/tools/winres/  writes the app's .syso resources (manifest, icon, version info)
 internal/policy/    config schema + validation, switches/modes, global-raise rule,
                     allowlist, schedules, Evaluate/EvaluateCustom; logcfg.go = log/status config
 internal/gateway/   listeners + adapters: smtp.go smtpout.go mailaccess.go (imap/pop3/xmpp)
@@ -44,6 +51,17 @@ go test -count=1 ./...
 CGO_ENABLED=1 go test -race ./internal/logx ./internal/gateway
 PQCGATE_BIN=$(pwd)/pqcgate python3 -m unittest discover -s ui/tests
 ```
+
+The Windows app needs its resources generated once (they're gitignored),
+otherwise it builds without an icon or manifest and gets the old
+non-themed controls:
+
+```sh
+go generate ./cmd/pqcgate-ui
+go build -ldflags "-H=windowsgui" -o pqcgate-ui.exe ./cmd/pqcgate-ui
+```
+
+build-release.sh regenerates them with the release version.
 
 The integration scripts each say at the top what they expect (usually binaries
 in `/opt/pqc` inside a fresh container). `.github/workflows/ci.yml` shows the
@@ -166,6 +184,18 @@ primary. The fingerprint users trust stays the same.
   dot-free form to order prereleases (`_beta.2` and `_beta.3` compare wrong),
   so build-release.sh gives nfpm a split version for the .apk.
 - **bench.sh:** the port counter must live outside `$(...)` subshells.
+- **walk and hidden windows.** `SetVisible` compares against
+  `IsWindowVisible`, which is false for every child of a hidden window, so
+  it does nothing before the main window is first shown (or while it's in the
+  tray). Use `setVisible` in `winapi_windows.go`, which calls `ShowWindow`
+  directly. Don't call `RequestLayout` on the main window before its first
+  `Show`, either: walk then has no proposed size and shrinks the window to
+  its minimum.
+- **walk layout.** A VBox centres anything that isn't greedy, so app pages
+  use near alignment. Spare width is split between greedy items, so the page
+  pane has a large stretch factor; otherwise it shares the space with the
+  capped sidebar. A label's `TextColor` only shows when some ancestor has a
+  background brush. The main window and the dialogs set one.
 
 ## Ideas for later
 
@@ -173,7 +203,8 @@ primary. The fingerprint users trust stays the same.
    `deploy/`).
 2. Keep counters across restarts, or add Prometheus `/metrics` to the status
    endpoint.
-3. Package the panel (.deb/.rpm or Flatpak), possibly with a polkit helper for
-   editing `/etc/pqcgate/pqcgate.yaml`.
+3. Package the GTK panel (.deb/.rpm or Flatpak), with a polkit helper for
+   editing `/etc/pqcgate/pqcgate.yaml` (the Windows app already does the
+   equivalent with UAC).
 4. Add the IANA numbers for PQ DNSSEC algorithms (ML-DSA, SLH-DSA, FN-DSA) to
    the defaults once they are assigned.

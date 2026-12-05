@@ -20,6 +20,10 @@ py=$(command -v python3 || command -v python)
 tools=$dist/.tools; GOTOOLCHAIN=auto GOBIN=$(winpath "$tools") go install "$NFPM"
 nfpm=$tools/nfpm; [ -x "$nfpm.exe" ] && nfpm=$nfpm.exe
 
+# Windows resources for pqcgate-ui (manifest, icon, version info), stamped
+# with this version; go build picks up the .syso file for each arch.
+go run ./internal/tools/winres -version "$v" -out cmd/pqcgate-ui >/dev/null
+
 for t in ${TARGETS:-linux/amd64 linux/arm64 windows/amd64 windows/arm64}; do
   os=${t%/*}; arch=${t#*/}; ext=; [ "$os" = windows ] && ext=.exe
   name=pqcgate-$v-$os-$arch; out=$dist/$name; mkdir -p "$out"
@@ -30,6 +34,9 @@ for t in ${TARGETS:-linux/amd64 linux/arm64 windows/amd64 windows/arm64}; do
   cp README.md LICENSE CHANGELOG.md "$out/"
   cp -r deploy "$out/"
   if [ "$os" = windows ]; then
+    # The desktop app: a GUI-subsystem exe, so no console window opens.
+    GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
+      -ldflags "-s -w -H=windowsgui -X main.version=$v" -o "$out/pqcgate-ui.exe" ./cmd/pqcgate-ui
     cp packaging/install.ps1 "$out/"
     # Python's zipfile writes "/" separators everywhere (PowerShell 5.1's Compress-Archive doesn't).
     (cd "$dist" && "$py" -c 'import os,sys,zipfile
@@ -104,9 +111,11 @@ print(json.dumps({
     "homepage": "https://github.com/silvieon/pqcgate",
     "license": "Apache-2.0",
     "architecture": {"64bit": arch("amd64", a64), "arm64": arch("arm64", arm)},
-    "bin": "pqcgate.exe",
+    "bin": ["pqcgate.exe", "pqcgate-ui.exe"],
+    "shortcuts": [["pqcgate-ui.exe", "PQC Gate"]],
     "notes": [
-        "To run pqcgate as a Windows service, from an elevated shell:",
+        "Open PQC Gate from the Start menu: its setup assistant writes a config and installs the service.",
+        "Or from an elevated shell:",
         "  pqcgate service install -c C:\\ProgramData\\pqcgate\\pqcgate.yaml",
         "Example config: $dir\\deploy\\pqcgate.example.yaml. Or use $dir\\install.ps1 for a full service install.",
     ],
