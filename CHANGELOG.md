@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.4 (2026-12-05)
 
 Native desktop apps: Win32 on Windows, GTK 4 + libadwaita on Linux.
 
