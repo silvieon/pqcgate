@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the release: archives (with install.sh / install.ps1), .deb/.rpm/.apk
-# packages, SHA256SUMS, and the Scoop manifest OUTDIR/scoop/pqcgate.json.
+# packages (pqcgate, and the desktop app pqcgate-ui), SHA256SUMS, and the
+# Scoop manifest OUTDIR/scoop/pqcgate.json.
 # Usage: scripts/build-release.sh VERSION [OUTDIR]   (e.g. 0.2.0-beta.3; OUTDIR defaults to dist/<VERSION>)
 #
 # Optional environment:
@@ -20,6 +21,10 @@ py=$(command -v python3 || command -v python)
 tools=$dist/.tools; GOTOOLCHAIN=auto GOBIN=$(winpath "$tools") go install "$NFPM"
 nfpm=$tools/nfpm; [ -x "$nfpm.exe" ] && nfpm=$nfpm.exe
 
+# Windows resources for pqcgate-ui (manifest, icon, version info), stamped
+# with this version; go build picks up the .syso file for each arch.
+go run ./internal/tools/winres -version "$v" -out cmd/pqcgate-ui >/dev/null
+
 for t in ${TARGETS:-linux/amd64 linux/arm64 windows/amd64 windows/arm64}; do
   os=${t%/*}; arch=${t#*/}; ext=; [ "$os" = windows ] && ext=.exe
   name=pqcgate-$v-$os-$arch; out=$dist/$name; mkdir -p "$out"
@@ -30,6 +35,9 @@ for t in ${TARGETS:-linux/amd64 linux/arm64 windows/amd64 windows/arm64}; do
   cp README.md LICENSE CHANGELOG.md "$out/"
   cp -r deploy "$out/"
   if [ "$os" = windows ]; then
+    # The desktop app: a GUI-subsystem exe, so no console window opens.
+    GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
+      -ldflags "-s -w -H=windowsgui -X main.version=$v" -o "$out/pqcgate-ui.exe" ./cmd/pqcgate-ui
     cp packaging/install.ps1 "$out/"
     # Python's zipfile writes "/" separators everywhere (PowerShell 5.1's Compress-Archive doesn't).
     (cd "$dist" && "$py" -c 'import os,sys,zipfile
@@ -75,8 +83,33 @@ with zipfile.ZipFile(n+".zip","w",zipfile.ZIP_DEFLATED) as z:
       cfg=$stage/nfpm.yaml; [ $p = apk ] && cfg=$stage/nfpm-apk.yaml
       "$nfpm" package -f "$(winpath "$cfg")" -p $p -t "$(winpath "$dist/$f")" >/dev/null
     done
+
+    # The desktop app, pqcgate-ui: the Python + libadwaita app and its small
+    # privileged helper (Go, built from cmd/pqcgate-ui for Linux).
+    GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
+      -ldflags "-s -w -X main.version=$v" -o "$stage/pqcgate-ui-helper" ./cmd/pqcgate-ui
+    mkdir -p "$stage/pqcgate_ui"
+    cp ui/pqcgate_ui/*.py ui/pqcgate_ui/style.css "$stage/pqcgate_ui/"
+    echo "$v" > "$stage/pqcgate_ui/VERSION"
+    sed -e "s#\${STAGE}#$(winpath "$stage")#g" -e "s#\${GOARCH}#$arch#g" -e "s#\${VERSION}#$v#g" \
+      packaging/nfpm-ui.yaml > "$stage/nfpm-ui.yaml"
+    case $v in
+      *-*) sed -e "s#^version: .*#version: ${v%%-*}\nprerelease: ${pre//./}#" \
+             -e "s#^version_schema: .*#version_schema: none#" "$stage/nfpm-ui.yaml" > "$stage/nfpm-ui-apk.yaml" ;;
+      *) cp "$stage/nfpm-ui.yaml" "$stage/nfpm-ui-apk.yaml" ;;
+    esac
+    for p in deb rpm apk; do
+      case $p in
+        deb) f=pqcgate-ui_${v}_$arch.deb ;;
+        rpm) f=pqcgate-ui-$v.$rarch.rpm ;;
+        apk) f=pqcgate-ui_${v}_$rarch.apk ;;
+      esac
+      cfg=$stage/nfpm-ui.yaml; [ $p = apk ] && cfg=$stage/nfpm-ui-apk.yaml
+      "$nfpm" package -f "$(winpath "$cfg")" -p $p -t "$(winpath "$dist/$f")" >/dev/null
+    done
+
     if [ -n "${PQC_GPG_KEY_ID:-}" ]; then
-      rpmsign --define "_gpg_name $PQC_GPG_KEY_ID" --addsign "$dist/pqcgate-$v.$rarch.rpm" >/dev/null
+      rpmsign --define "_gpg_name $PQC_GPG_KEY_ID" --addsign "$dist/pqcgate-$v.$rarch.rpm" "$dist/pqcgate-ui-$v.$rarch.rpm" >/dev/null
     fi
   fi
 done
@@ -104,9 +137,11 @@ print(json.dumps({
     "homepage": "https://github.com/silvieon/pqcgate",
     "license": "Apache-2.0",
     "architecture": {"64bit": arch("amd64", a64), "arm64": arch("arm64", arm)},
-    "bin": "pqcgate.exe",
+    "bin": ["pqcgate.exe", "pqcgate-ui.exe"],
+    "shortcuts": [["pqcgate-ui.exe", "PQC Gate"]],
     "notes": [
-        "To run pqcgate as a Windows service, from an elevated shell:",
+        "Open PQC Gate from the Start menu: its setup assistant writes a config and installs the service.",
+        "Or from an elevated shell:",
         "  pqcgate service install -c C:\\ProgramData\\pqcgate\\pqcgate.yaml",
         "Example config: $dir\\deploy\\pqcgate.example.yaml. Or use $dir\\install.ps1 for a full service install.",
     ],

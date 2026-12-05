@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Launcher: runs the panel from wherever this file and pqcgate_ui/ live."""
+"""Launcher: runs the app from wherever this file and pqcgate_ui/ live
+(the source tree, ~/.local or /usr/local from ui/install.sh, or /usr from the
+pqcgate-ui package)."""
 import os
 import sys
 
 here = os.path.dirname(os.path.realpath(__file__))
-for d in (here, os.path.join(here, "..", "share", "pqcgate")):
+for d in (here, os.path.join(here, "..", "share", "pqcgate-ui")):
     if os.path.isdir(os.path.join(d, "pqcgate_ui")):
         sys.path.insert(0, d)
         break

@@ -1,5 +1,57 @@
 # Changelog
 
+## Unreleased
+
+Native desktop apps: Win32 on Windows, GTK 4 + libadwaita on Linux.
+
+### Linux
+
+- **`pqcgate-ui`**, a new package in the apt, dnf and apk repositories.
+  It replaces `pqcgate-gtk` with a GNOME app (GTK 4 + libadwaita 1.1 or
+  later) that has the same pages as the Windows app: overview, switches,
+  allowlist, listeners (with an editor), logging and activity. It also has
+  the setup assistant and service control.
+- **polkit instead of running the panel as root.** The system config is
+  readable only by root and `pqcgate`, so the app asks to Unlock it. Saving
+  it and controlling the service run a small helper,
+  `/usr/libexec/pqcgate-ui/pqcgate-ui-helper`, through `pkexec`. The helper
+  writes only `/etc/pqcgate/pqcgate.yaml` (after the gateway's own check)
+  and a self-signed pair in `/etc/pqcgate`.
+- The setup assistant's "just for me" choice writes
+  `~/.config/pqcgate/pqcgate.yaml` and runs the gateway while the app is
+  open, on ports above 1024.
+- Saving a config as root now keeps the file's owner and group
+  (`root:pqcgate`).
+- Removed: the `pqcgate-gtk` command and `ui/themes/dark-terminal.css`.
+  libadwaita follows the desktop's dark style instead.
+
+### Windows
+
+- **`pqcgate-ui.exe`** (Start menu: **PQC Gate**) is a Win32 window, with a
+  page each for:
+  - overview;
+  - switches;
+  - allowlist;
+  - listeners, with an add/edit dialog;
+  - logging;
+  - activity.
+
+  It also has a notification-area icon that shows enforce, report or down,
+  and service control from the Gateway menu. It runs as the user. Windows asks
+  for administrator approval (UAC) only to save the ProgramData config or to
+  change the service.
+- **Setup assistant** on first run. It writes a commented config for one
+  listener (with a self-signed certificate if wanted), then installs and
+  starts the service. Choose "just for me" to try it without a service.
+- **Saves keep the file's formatting.** An edit rewrites only the lines that
+  changed; comments, blank lines, aligned columns and wrapped lines stay as
+  they were. Every save is checked with the gateway's own parser first.
+- The zip, Scoop and install.ps1 ship the app. install.ps1 adds a Start menu
+  entry, closes a running copy before upgrading, and removes both on
+  uninstall.
+- `pqcgate.exe` is still the console program. The README now says so, because
+  double-clicking it only flashes a console window.
+
 ## 0.2.0-beta.3 (2026-12-04)
 
 Signed package repositories, so upgrades come through the package manager.

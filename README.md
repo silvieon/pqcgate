@@ -12,7 +12,9 @@ allowlist, schedules driven by the system clock, and one JSON event log.
 > builds have never been run (see [Testing](#testing)). Start every switch in
 > `report` mode.
 
-Single static Go binary for Linux and Windows (the optional panel is Python + GTK 4). No OpenSSL dependency: TLS,
+Single static Go binary for Linux and Windows. An optional desktop app comes
+with it: [native Win32](#windows-app-pqcgate-ui) on Windows, and
+[GTK 4 + libadwaita](#linux-app-pqcgate-ui) on Linux. No OpenSSL dependency: TLS,
 including the hybrid ML-KEM groups, comes from Go 1.26's `crypto/tls`.
 
 ## Install
@@ -64,11 +66,19 @@ echo "https://silvieon.github.io/pqcgate/apk/beta" | sudo tee -a /etc/apk/reposi
 sudo apk update && sudo apk add pqcgate
 ```
 
-**Windows with Scoop** (CLI on PATH; then `pqcgate service install` as admin)
+On a desktop, also install `pqcgate-ui`, the [Linux app](#linux-app-pqcgate-ui):
+its setup assistant writes the config and starts the service for you.
+
+**Windows with Scoop**
 
 ```powershell
 scoop install https://silvieon.github.io/pqcgate/scoop/beta/pqcgate.json
 ```
+
+Then open **PQC Gate** from the Start menu. Its setup assistant writes a
+config and installs the service (see [Windows app](#windows-app-pqcgate-ui)).
+`pqcgate.exe` itself is a command-line program: double-clicking it only
+flashes a console window.
 
 ### From the release files
 
@@ -94,6 +104,10 @@ sudo ./install.sh                # options: --start, --config FILE, --prefix DIR
 Expand-Archive pqcgate-VERSION-windows-amd64.zip .; cd pqcgate-VERSION-windows-amd64
 powershell -ExecutionPolicy Bypass -File .\install.ps1     # options: -Start, -Config FILE, -Uninstall [-Purge]
 ```
+
+This also installs the desktop app, with a **PQC Gate** Start menu entry for
+all users. Or skip the script: run `pqcgate-ui.exe` from the extracted folder,
+and its setup assistant does the same job.
 
 arm64 files are next to the amd64 ones (`arm64` for deb, `aarch64` for rpm and apk).
 
@@ -299,7 +313,7 @@ change is logged as a `switch_state` event. To preview any moment, run
 
 ## Where the config lives
 
-With no `-c`, `pqcgate` and the panel look in this order and use the first
+With no `-c`, `pqcgate` and the desktop apps look in this order and use the first
 file that exists (`pqcgate config-path` prints the list):
 
 1. `$PQCGATE_CONFIG`
@@ -342,7 +356,7 @@ Each change writes a `log_settings` line, so a quiet stretch in the log can be
 told apart from a summarized one. The gateway keeps per-switch and per-verdict
 counters and the last `log.recent` decisions (default 200) in memory whatever
 the log settings are, so `pqcgate report` loses detail with reduction on, but
-the panel and the status endpoint don't. The counters reset when the gateway
+the apps and the status endpoint don't. The counters reset when the gateway
 restarts.
 
 ## Status endpoint
@@ -356,38 +370,172 @@ check enforces this), refuses requests whose Host header isn't a loopback name
 `X-Pqcgate` header and no `Origin` (blocking a web page that tries it). It's
 off by default.
 
-## GTK panel (`pqcgate-gtk`)
+## Windows app (`pqcgate-ui`)
 
-A small GTK 4 window (Python + PyGObject) with five pages:
+A native Windows window, built from the standard Win32 controls, so it looks
+and behaves like any other Windows tool. It comes with every Windows install
+(zip, Scoop, `install.ps1`).
 
-- **Overview:** status, clock, log mode, session counters, listeners.
-- **Switches:** a mode per switch, plus the effective mode now. Turning the
-  global switch up asks for confirmation first.
-- **Allowlist:** add and remove domains and CIDRs.
-- **Logging:** everything in the table above, plus the reduction counters.
-- **Activity:** recent decisions with a verdict filter.
+**Opening it:** Start menu > **PQC Gate**, or run `pqcgate-ui.exe`.
+(`pqcgate.exe` is the command-line program; double-clicking it only flashes a
+console window.) Only one copy runs per user: opening it again brings up the
+window that's already open.
 
-It edits the same YAML file the gateway reads, found by the search order above
-or set with `-c`. With `python3-ruamel.yaml` installed, comments and layout are
-kept. Without it, PyYAML is used and comments are lost. Before saving, the
-panel runs `pqcgate check` on the new file and refuses to save if the check
-fails. It keeps the previous file as `.bak`, writes atomically, then calls
-`POST /reload`. The live parts need `status.listen` set.
+**First run:** with no config yet, the setup assistant opens by itself. It
+asks:
 
-```sh
-sudo apt install python3-gi gir1.2-gtk-4.0 python3-ruamel.yaml   # Fedora: python3-gobject gtk4 python3-ruamel-yaml
-ui/install.sh            # ~/.local; or: sudo ui/install.sh --system
-pqcgate-gtk              # or: pqcgate-gtk -c /etc/pqcgate/pqcgate.yaml --css my.css
+1. this computer (a Windows service) or just you;
+2. which service to protect (inbound SMTP, submission, IMAP, ...);
+3. the addresses: where the gateway listens, and where the real server
+   moves to;
+4. a certificate: yours, or a self-signed one for testing;
+5. how strict to start (report is recommended).
+
+It shows the config before writing it. Then it writes the config and installs
+and starts the service, with a single UAC prompt. You can run it again later
+from **File > Setup assistant**.
+
+### The window
+
+```
++-----------------------------------------------------------------------+
+| File  Gateway  Help                                                   |
++--------------+--------------------------------------------------------+
+| Overview     |                                                        |
+| Switches     |   the selected page                                    |
+| Allowlist    |                                                        |
+| Listeners    |                                                        |
+| Logging      |                                                        |
+| Activity     |                                                        |
++--------------+--------------------------------------------------------+
+| last message                               [Revert] [Save and reload] |
++-----------------------------------------------------------------------+
+| gateway state      | service state     | config file (click: Explorer) |
++-----------------------------------------------------------------------+
 ```
 
-**Styling** is plain GTK CSS. The panel loads its bundled `style.css`, then
-`~/.config/pqcgate/ui.css`, then `--css FILE`, and later files win. Colors
-are named (`@pq_pass`, `@pq_reject` and so on), and every element has a class
-(listed at the top of `style.css`). `ui/themes/dark-terminal.css` is an example
-theme. Screenshots are in `docs/test-results/ui-screenshots/`.
+The sidebar on the left switches pages (click, or the arrow keys):
 
-To edit `/etc/pqcgate/pqcgate.yaml`, run the panel as a user who can write it.
-A gateway run per user from `~/.config/pqcgate/` needs no root.
+- **Overview:** service state, gateway version, the config in use, the clock,
+  log mode, session counters and listeners. When the gateway is down, it has
+  **Start the gateway** and, if the config has none, **Turn on the status
+  endpoint** (the app needs it to see the gateway).
+- **Switches:** a mode (off, report, enforce) per switch, next to the mode in
+  effect now. Raising the global switch asks first.
+- **Allowlist:** add and remove domains and networks.
+- **Listeners:** **Add**, **Edit** and **Remove**. The editor fills in the
+  usual addresses for each protocol and only asks for what that protocol
+  needs.
+- **Logging:** everything in [Logging](#logging-and-log-reduction), plus the
+  reduction counters.
+- **Activity:** recent decisions, with a verdict filter and **Pause**.
+
+Edits aren't written until you click **Save and reload** (Ctrl+S).
+**Revert** throws them away. Saving checks the file with the gateway's own
+parser, and won't save a file `pqcgate check` would refuse. It keeps the
+previous version as `.bak`, writes atomically, then asks the gateway to
+reload. Comments, blank lines, aligned columns and hand-wrapped lines are
+kept; only the lines that changed are rewritten. Closing the window keeps
+unsaved edits (the app stays in the notification area); **File > Exit** asks
+before throwing them away.
+
+The status bar at the bottom shows whether the gateway is reachable, the
+service's state, and the config file in use. Click the file name to show it
+in Explorer.
+
+### Menus
+
+| Menu | Items |
+|---|---|
+| **File** | Setup assistant; Open a config file (edit another file); Show the config folder; Save and reload (Ctrl+S); Revert to the saved file; Show in the notification area at sign-in; Exit |
+| **Gateway** | Start, Stop, Restart; Install as a Windows service; Uninstall the Windows service; Open the event log |
+| **Help** | Documentation (this page); About PQC Gate |
+
+Every menu has the usual Alt keys (Alt+F, Alt+G, Alt+H).
+
+With the system config (`C:\ProgramData\pqcgate`), the Gateway menu controls
+the `pqcgate` service. With a per-user config (`%APPDATA%\pqcgate`), Start
+runs the gateway in your session, without a service, until you stop it or
+exit the app.
+
+### Notification area
+
+Closing the window (X) keeps PQC Gate running as an icon in the notification
+area. **File > Exit** quits it. The icon is green when a switch is enforcing,
+blue when only reporting, and grey when the gateway is down, and a balloon
+says when that changes. Click the icon to open the window. Right-click it for
+Open PQC Gate, Start the gateway, Stop the gateway and Exit. With **File >
+Show in the notification area at sign-in** checked, the app starts there
+(`--tray`) when you sign in.
+
+### Administrator rights
+
+The app runs as you, not as an administrator. Windows asks for approval (UAC)
+only for:
+
+- saving `C:\ProgramData\pqcgate\pqcgate.yaml`;
+- installing, starting, stopping or removing the service.
+
+The elevated part (`pqcgate-ui.exe --elevated-job`) only ever writes that one
+config path and files under `C:\ProgramData\pqcgate`.
+
+### Command line
+
+```powershell
+pqcgate-ui                       # the installed service's config, else the usual search order
+pqcgate-ui -c D:\pqc\test.yaml --page switches   # pages: overview switches allowlist listeners logging activity
+pqcgate-ui --setup                # open the setup assistant
+pqcgate-ui --tray                 # start in the notification area, no window
+pqcgate-ui --status 127.0.0.1:8787   # another status endpoint than the config's status.listen
+```
+
+## Linux app (`pqcgate-ui`)
+
+A GNOME app (GTK 4 + libadwaita), light or dark as your desktop is set. It
+has the same pages as the [Windows app](#windows-app-pqcgate-ui): overview,
+switches, allowlist, listeners (with an editor), logging and activity, in a
+sidebar like GNOME Settings. It needs libadwaita 1.1 or later (Ubuntu 22.04,
+Debian 12, Fedora, Alpine 3.22). Open **PQC Gate** from the app grid.
+
+```sh
+sudo apt install pqcgate-ui        # dnf install pqcgate-ui, apk add pqcgate-ui (same repositories as pqcgate)
+pqcgate-ui                          # the usual search order; or: pqcgate-ui -c FILE --page listeners
+pqcgate-ui --setup                  # the setup assistant
+```
+
+Saves work as in the Windows app: the edited file is checked with
+`pqcgate check` first, the previous one is kept as `.bak`, the write is
+atomic, and the gateway is asked to reload. With `python3-ruamel.yaml`
+(installed with the package on Debian, Ubuntu and Fedora), comments and
+layout are kept. With PyYAML only (Alpine), comments are lost.
+
+The app runs as you. The system config, `/etc/pqcgate/pqcgate.yaml`, is
+readable only by root and the `pqcgate` group, so the app shows **Unlock**
+first. Unlocking, saving it, and starting, stopping or enabling the service
+run `pqcgate-ui-helper` through `pkexec`, and polkit asks for an
+administrator password (remembered for a few minutes). The helper only
+ever writes that one file, after the gateway's own check, and a self-signed
+certificate pair in `/etc/pqcgate`.
+
+**Setup assistant:** opens with `--setup`, from the main menu, or when there's
+no config anywhere. It asks the same questions as on Windows. "For this
+computer" writes `/etc/pqcgate/pqcgate.yaml` and enables and starts the
+service, with one password prompt. "Just for me" writes
+`~/.config/pqcgate/pqcgate.yaml` and runs the gateway while the app is open.
+Ports below 1024 aren't available that way, so it suggests 20000 + the port
+(20025 for SMTP).
+
+There's no tray icon, because GNOME doesn't have a tray.
+
+**From a source checkout** (other distros): `ui/install.sh` installs into
+`~/.local` (or `/usr/local` with `--system`) and builds the helper if Go is
+installed. It needs `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1` and
+`python3-ruamel.yaml` (Fedora: `python3-gobject gtk4 libadwaita
+python3-ruamel-yaml`).
+
+**Styling:** the app's `style.css` uses libadwaita's colors, so it follows the
+light and dark styles. `~/.config/pqcgate/ui.css`, then `--css FILE`, are
+loaded on top. The classes are listed at the top of `style.css`.
 
 ## Deploying in front of Postfix + Dovecot (Linux)
 
@@ -412,14 +560,19 @@ straight away. Changed listen addresses need a restart.
 
 ## Windows service
 
-`install.ps1` (see [Install](#install)) copies `pqcgate.exe` to
-`C:\Program Files\pqcgate` and puts it on PATH. It writes the example config
+The [Windows app](#windows-app-pqcgate-ui) does everything in this section from
+its Gateway menu and setup assistant. From the command line:
+
+`install.ps1` (see [Install](#install)) copies `pqcgate.exe` and
+`pqcgate-ui.exe` to `C:\Program Files\pqcgate`, adds a Start menu entry,
+and puts the folder on PATH. It writes the example config
 to `C:\ProgramData\pqcgate\pqcgate.yaml` with Windows paths, and limits
 that folder to Administrators and SYSTEM, because the service runs as
 LocalSystem. It then registers the `pqcgate` service. The service stays
 **Manual** until you start it with `-Start`, after which it's Automatic.
-Rerunning the script upgrades in place: it stops the service, replaces the
-binary, keeps the config, and restarts the service if it was running.
+Rerunning the script upgrades in place: it stops the service and closes the app,
+replaces the binaries, keeps the config, and restarts the service if it was
+running.
 
 Without the script, the service is the binary's own subcommand (elevated):
 
@@ -517,8 +670,15 @@ Not tested:
   them needs a real strongSwan/WireGuard pair, so the bench has no attacks for
   them.
 - arm64 builds were cross-compiled but not run.
-- The GTK panel on Windows or macOS. It's tested on Linux only. GTK and
-  PyGObject exist for both (MSYS2, Homebrew), but nobody has tried them.
+- The Linux app's polkit steps (unlocking and saving the system config,
+  service control, the "for this computer" setup): they need someone to type
+  a password. CI runs the helper itself as root, and the app and its "just
+  for me" setup under Xvfb.
+- The Windows app's UAC steps: saving the ProgramData config, service
+  actions, and the "this computer" setup. They need someone to click the UAC
+  prompt, so neither CI nor the non-elevated local run covers them. CI's
+  `install-windows.ps1` covers installing the app and upgrading while it's
+  open.
 
 ## Limitations
 

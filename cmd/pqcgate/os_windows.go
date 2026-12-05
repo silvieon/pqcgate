@@ -16,21 +16,6 @@ import (
 
 const serviceName = "pqcgate"
 
-// configCandidates: $PQCGATE_CONFIG, %APPDATA%\pqcgate, then %ProgramData%\pqcgate.
-func configCandidates() []string {
-	var c []string
-	if p := os.Getenv("PQCGATE_CONFIG"); p != "" {
-		c = append(c, p)
-	}
-	if ad := os.Getenv("APPDATA"); ad != "" {
-		c = append(c, filepath.Join(ad, "pqcgate", "pqcgate.yaml"))
-	}
-	if pd := os.Getenv("ProgramData"); pd != "" {
-		return append(c, filepath.Join(pd, "pqcgate", "pqcgate.yaml"))
-	}
-	return append(c, `C:\ProgramData\pqcgate\pqcgate.yaml`)
-}
-
 // Windows has no SIGHUP; config changes are picked up by the file watcher.
 func hangupChannel() <-chan os.Signal { return make(chan os.Signal) }
 

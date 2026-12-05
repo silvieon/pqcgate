@@ -1,0 +1,78 @@
+# nfpm config for the desktop app package, pqcgate-ui (.deb, .rpm, .apk).
+# Used by scripts/build-release.sh, which fills in VERSION, GOARCH and STAGE
+# (a folder with the linux pqcgate-ui-helper and a VERSION file).
+name: pqcgate-ui
+arch: ${GOARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+umask: 0o022
+section: net
+priority: optional
+maintainer: silvieon <silvieon@proton.me>
+vendor: silvieon
+homepage: https://github.com/silvieon/pqcgate
+license: Apache-2.0
+description: |
+  Desktop app for pqcgate (GTK 4 + libadwaita).
+  Watch the gateway, edit its switches, allowlist, listeners and logging, and
+  set it up on first run. The system config and the service are changed
+  through a small helper started with pkexec, so the app runs as you.
+
+depends:
+  - pqcgate
+overrides:
+  deb:
+    depends:
+      - pqcgate
+      - python3
+      - python3-gi
+      - gir1.2-gtk-4.0
+      - gir1.2-adw-1
+      - python3-ruamel.yaml | python3-yaml
+      - pkexec | policykit-1
+  rpm:
+    depends:
+      - pqcgate
+      - python3
+      - python3-gobject
+      - gtk4
+      - libadwaita
+      - (python3-ruamel-yaml or python3-pyyaml)
+      - polkit
+  apk:
+    depends:
+      - pqcgate
+      - python3
+      - py3-gobject3
+      - gtk4.0
+      - libadwaita
+      - py3-yaml
+      - polkit
+
+contents:
+  - src: ${STAGE}/pqcgate-ui-helper
+    dst: /usr/libexec/pqcgate-ui/pqcgate-ui-helper
+    file_info: {mode: 0755}
+  - src: ui/pqcgate-ui
+    dst: /usr/bin/pqcgate-ui
+    file_info: {mode: 0755}
+  - src: ${STAGE}/pqcgate_ui/
+    dst: /usr/share/pqcgate-ui/pqcgate_ui/
+    type: tree
+  - src: ui/io.github.silvieon.PqcGate.desktop
+    dst: /usr/share/applications/io.github.silvieon.PqcGate.desktop
+  - src: ui/io.github.silvieon.PqcGate.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/io.github.silvieon.PqcGate.svg
+  - src: ui/io.github.silvieon.pqcgate.policy
+    dst: /usr/share/polkit-1/actions/io.github.silvieon.pqcgate.policy
+  - src: LICENSE
+    dst: /usr/share/doc/pqcgate-ui/LICENSE
+
+rpm:
+  group: Applications/System
+
+apk:
+  signature:
+    key_file: ${PQC_APK_KEY}
+    key_name: pqcgate-packages

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- PQC Gate (pqcgate-ui): the helper reads and replaces /etc/pqcgate/pqcgate.yaml
+     and enables, starts or stops the pqcgate service. Nothing else. -->
+<policyconfig>
+  <vendor>pqcgate</vendor>
+  <vendor_url>https://github.com/silvieon/pqcgate</vendor_url>
+  <icon_name>io.github.silvieon.PqcGate</icon_name>
+  <action id="io.github.silvieon.pqcgate.helper">
+    <description>Change the PQC Gate configuration or service</description>
+    <message>Authentication is required to read or change the PQC Gate gateway's configuration, or to start or stop it</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/pqcgate-ui/pqcgate-ui-helper</annotate>
+  </action>
+</policyconfig>

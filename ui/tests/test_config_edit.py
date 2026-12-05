@@ -121,6 +121,79 @@ class T(unittest.TestCase):
         self.assertIsNone(s["batch_interval"])
         self.assertIsNone(s["rate_per_second"])
 
+    def test_listeners(self):
+        d = ce.load(self.p)
+        ls = ce.listeners(d)
+        self.assertEqual([(x["name"], x["protocol"], x["backend"]) for x in ls], [("dns", "dns", "127.0.0.1:53")])
+        with self.assertRaises(ValueError):  # TLS protocol without a certificate
+            ce.add_listener(d, {"name": "imap", "protocol": "imap", "listen": "127.0.0.1:1143", "backend": "127.0.0.1:143"})
+        ce.add_listener(d, {"name": "mx", "protocol": "smtp", "listen": "127.0.0.1:2525", "backend": "127.0.0.1:2526",
+                            "backend_proxy_protocol": True, "cert": "/c.pem", "key": "/k.pem", "hostname": "mx.test"})
+        out = {"name": "out", "protocol": "smtp-outbound", "listen": "127.0.0.1:10025", "backend": "ignored",
+               "verify": "none", "helo_name": "mx.test", "mx_port": 2525, "cert": "ignored"}
+        ce.add_listener(d, out)
+        # Edit the first one in place.
+        first = ce.listeners(d)[0]
+        first["listen"] = "127.0.0.1:5300"
+        ce.update_listener(d, 0, first)
+        ok, msg = ce.save(d, self.p, self.bin)
+        self.assertTrue(ok, msg)
+        d2 = ce.load(self.p)
+        ls = ce.listeners(d2)
+        self.assertEqual([x["name"] for x in ls], ["dns", "mx", "out"])
+        self.assertEqual(ls[0]["listen"], "127.0.0.1:5300")
+        if ce.ROUND_TRIP:
+            with open(self.p) as f:
+                self.assertIn("# inbound comment", f.read())
+        self.assertTrue(ls[1]["backend_proxy_protocol"])
+        self.assertEqual((ls[2]["backend"], ls[2]["cert"], ls[2]["mx_port"]), ("", "", 2525), "fields outbound doesn't use are dropped")
+        ce.remove_listener(d2, 1)
+        self.assertEqual([x["name"] for x in ce.listeners(d2)], ["dns", "out"])
+
+    def test_check_listener(self):
+        base = {"name": "x", "protocol": "dns", "listen": "127.0.0.1:53", "backend": "127.0.0.1:5353"}
+        self.assertIsNone(ce.check_listener(base))
+        self.assertIn("a backend", ce.check_listener(dict(base, backend="")))
+        self.assertIsNone(ce.check_listener(dict(base, protocol="smtp-outbound", backend="")))
+        self.assertIn("certificate", ce.check_listener(dict(base, protocol="ldap")))
+        self.assertIn("Unknown switch", ce.check_listener(dict(base, switch="nope")))
+        self.assertIn("protocol", ce.check_listener(dict(base, protocol="gopher")))
+
+    def test_suggest(self):
+        self.assertEqual(ce.suggest("smtp"), ("0.0.0.0:25", "127.0.0.1:2525", True))
+        self.assertEqual(ce.default_switch("tls"), "implicit_tls")
+        for p in ce.PROTOCOLS:
+            self.assertTrue(ce.describe(p) and ce.default_switch(p) in ce.SWITCHES, p)
+
+    def test_new_config(self):
+        for proto in ce.PROTOCOLS:
+            listen, backend, proxy = ce.suggest(proto)
+            text = ce.new_config(proto, listen, backend, proxy=proxy, cert="/etc/pqcgate/c.pem",
+                                 key="/etc/pqcgate/k.pem", hostname="mx.example", mode="report",
+                                 log_file="/var/log/pqcgate/events.jsonl")
+            d = ce.loads(text)
+            self.assertEqual(ce.get_mode(d, ce.default_switch(proto)), "report", proto)
+            self.assertEqual(ce.get_mode(d, "global"), "off", proto)
+            ls = ce.listeners(d)
+            self.assertEqual((len(ls), ls[0]["protocol"], ls[0]["listen"]), (1, proto, listen))
+            if proto == "smtp-outbound":
+                self.assertEqual((ls[0]["helo_name"], ls[0]["verify"], ls[0]["hostname"]), ("mx.example", "none", ""))
+            self.assertEqual(d["status"]["listen"], "127.0.0.1:8787")
+            if ce.ROUND_TRIP:
+                self.assertIn("# The \"cover everything\" switch", text)
+            p = os.path.join(self.d, proto + ".yaml")
+            with open(p, "w") as f:
+                f.write(text)
+            if self.bin:
+                ok, out = ce.check(p, self.bin)
+                self.assertTrue(ok, proto + ": " + out)
+
+    def test_writable(self):
+        self.assertTrue(ce.writable(self.p))
+        self.assertTrue(ce.writable(os.path.join(self.d, "new", "sub", "pqcgate.yaml")))
+        if os.name != "nt" and os.geteuid() != 0:
+            self.assertFalse(ce.writable("/etc/pqcgate-test-nope/pqcgate.yaml"))
+
     def test_durations(self):
         for v, want in (("90s", 90), ("5m", 300), ("1h", 3600), ("1m30s", 90), (45, 45), ("500ms", 0)):
             self.assertEqual(ce.parse_seconds(v), want, v)

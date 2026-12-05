@@ -1,13 +1,16 @@
 #!/bin/bash
-# GTK panel, XDG config lookup and log reduction against a running gateway.
+# The Linux desktop app (pqcgate-ui, GTK 4 + libadwaita), XDG config lookup
+# and log reduction against a running gateway.
 #   - config lives in ~/.config/pqcgate/pqcgate.yaml; neither pqcgate nor the
-#     panel is given -c, so both must find it there (and honor XDG_CONFIG_HOME)
-#   - the panel runs under Xvfb in --selftest mode: it drives the real widgets,
-#     saves, and checks the gateway reloaded through the status endpoint;
+#     app is given -c, so both must find it there (and honor XDG_CONFIG_HOME)
+#   - the app runs under Xvfb in --selftest mode: it drives the real widgets
+#     (switches, allowlist, the listener editor, logging), saves, and checks
+#     the gateway reloaded through the status endpoint; then, as a normal
+#     user with no config, it walks the setup assistant ("Just for me");
 #     screenshots of every page go to $OUT
 #   - log reduction (batching, level, rate limit, off) is checked on the real
 #     event log while sessions flow through the gateway
-# Expects /opt/pqc/{pqcgate,pqctest,testcert.pem,testkey.pem} and /opt/pqc/ui.
+# Expects /opt/pqc/{pqcgate,pqctest,pqcgate-ui-helper,testcert.pem,testkey.pem} and /opt/pqc/ui.
 # Run as root in a fresh ubuntu container (apt sources reachable).
 set -u
 PASS=0; FAIL=0
@@ -17,11 +20,12 @@ B=/opt/pqc
 OUT=${OUT:-/out}
 mkdir -p "$OUT"
 . /etc/os-release
-echo "=== $PRETTY_NAME: GTK panel, XDG config, log reduction ==="
+echo "=== $PRETTY_NAME: desktop app, XDG config, log reduction ==="
 export DEBIAN_FRONTEND=noninteractive
-apt-get install -y -qq python3-gi gir1.2-gtk-4.0 python3-yaml python3-ruamel.yaml xvfb xauth imagemagick \
-  fonts-dejavu-core procps >/tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 2; }
-echo "GTK $(python3 -c 'import gi; gi.require_version("Gtk","4.0"); from gi.repository import Gtk; print("%d.%d.%d"%(Gtk.get_major_version(),Gtk.get_minor_version(),Gtk.get_micro_version()))'), Python $(python3 -V | cut -d' ' -f2), ruamel $(python3 -c 'import ruamel.yaml; print(ruamel.yaml.__version__)')"
+apt-get install -y -qq python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-yaml python3-ruamel.yaml xvfb xauth imagemagick \
+  fonts-dejavu-core fonts-cantarell adwaita-icon-theme procps >/tmp/apt.log 2>&1 || { tail -20 /tmp/apt.log; exit 2; }
+echo "GTK $(python3 -c 'import gi; gi.require_version("Gtk","4.0"); from gi.repository import Gtk; print("%d.%d.%d"%(Gtk.get_major_version(),Gtk.get_minor_version(),Gtk.get_micro_version()))'), libadwaita $(python3 -c 'import gi; gi.require_version("Adw","1"); from gi.repository import Adw; print("%d.%d"%(Adw.get_major_version(),Adw.get_minor_version()))'), PyGObject $(python3 -c 'import gi; print(gi.__version__)'), Python $(python3 -V | cut -d' ' -f2), ruamel $(python3 -c 'import ruamel.yaml; print(ruamel.yaml.__version__)')"
+export PQCGATE_BIN=$B/pqcgate PQCGATE_UI_HELPER=$B/pqcgate-ui-helper
 
 # ---------- unit tests of the panel's config editing, both YAML back ends ----------
 cd $B/ui
@@ -81,28 +85,46 @@ st=$(python3 -c "import json,urllib.request;print(json.load(urllib.request.urlop
 echo "$st" | grep -q "'smtp_inbound/pass': 5" && echo "$st" | grep -q "'smtp_inbound/violation': 3" && ok "status endpoint counts decisions: $st" || bad "status counters: $st"
 [ "$(lines decision)" -ge 8 ] && ok "reduction none: every decision logged ($(lines decision) lines)" || bad "reduction none: $(lines decision)"
 
-# ---------- GTK panel, end to end ----------
+# ---------- the desktop app, end to end ----------
 cd $B/ui
-xvfb-run -a -s "-screen 0 1280x800x24" timeout 90 python3 ./pqcgate-gtk --selftest $OUT >/tmp/ui.log 2>&1
+xvfb-run -a -s "-screen 0 1280x800x24" timeout 120 python3 ./pqcgate-ui --selftest $OUT >/tmp/ui.log 2>&1
 rc=$?
 grep -E "^UI (PASS|FAIL|RESULT)" /tmp/ui.log
-if [ $rc -eq 0 ] && grep -q "UI RESULT: PASS" /tmp/ui.log; then ok "GTK panel self-test (real widgets -> config -> gateway reload)"; else bad "GTK panel self-test rc=$rc"; grep -v "^UI" /tmp/ui.log | tail -20; fi
-grep -q "KEEP-THIS-COMMENT" $CFG && grep -q "inline comment" $CFG && ok "comments kept after panel save" || bad "comments lost"
+if [ $rc -eq 0 ] && grep -q "UI RESULT: PASS" /tmp/ui.log; then ok "app self-test (real widgets -> config -> gateway reload)"; else bad "app self-test rc=$rc"; grep -v "^UI" /tmp/ui.log | tail -20; fi
+grep -q "KEEP-THIS-COMMENT" $CFG && grep -q "inline comment" $CFG && ok "comments kept after the app's save" || bad "comments lost"
 [ -f $CFG.bak ] && ok "previous config kept as .bak" || bad "no .bak"
-grep -q '"event":"log_settings".*"reduction":"balanced"' $LOG && ok "gateway logged the new log_settings after panel save" || bad "no log_settings event"
+grep -q '"event":"log_settings".*"reduction":"balanced"' $LOG && ok "gateway logged the new log_settings after the app's save" || bad "no log_settings event"
+grep -q "name: ui-dns" $CFG && ok "listener added in the editor is in the file" || bad "listener not written"
 ls $OUT/*.png >/dev/null 2>&1 && ok "screenshots: $(cd $OUT && ls *.png | tr '\n' ' ')" || bad "no screenshots"
 
-# user CSS override is picked up
-mkdir -p $HOME/.config/pqcgate; echo '.page-title { color: #ff00ff; }' > $HOME/.config/pqcgate/ui.css
-python3 - <<'EOF' && ok "panel finds ~/.config/pqcgate/ui.css" || bad "ui.css path"
+# Dark style, with a user ui.css on top.
+mkdir -p $HOME/.config/pqcgate; echo '.tile-num { color: #ff00ff; }' > $HOME/.config/pqcgate/ui.css
+python3 - <<'EOF' && ok "app finds ~/.config/pqcgate/ui.css" || bad "ui.css path"
 import sys; sys.path.insert(0, "/opt/pqc/ui")
 from pqcgate_ui import config_edit as ce
 import os
 assert ce.user_css_path() == os.path.expanduser("~/.config/pqcgate/ui.css"), ce.user_css_path()
 EOF
 write_cfg "  reduction: none"; reload; sleep 0.5
-xvfb-run -a -s "-screen 0 1280x800x24" timeout 90 python3 ./pqcgate-gtk --css $B/ui/themes/dark-terminal.css --selftest $OUT/dark >/tmp/ui2.log 2>&1 && ok "panel runs with the dark theme + user ui.css" || { bad "themed panel"; tail -5 /tmp/ui2.log; }
+ADW_DEBUG_COLOR_SCHEME=prefer-dark xvfb-run -a -s "-screen 0 1280x800x24" timeout 120 python3 ./pqcgate-ui --selftest $OUT/dark >/tmp/ui2.log 2>&1 && ok "app runs in the dark style, with the user's ui.css" || { bad "dark style run"; grep -E "^UI FAIL" /tmp/ui2.log; tail -5 /tmp/ui2.log; }
 rm -f $HOME/.config/pqcgate/ui.css
+
+# The setup assistant, as a normal user with no config at all ("Just for me").
+useradd -m newuser 2>/dev/null
+mkdir -p $OUT/setup && chmod 777 $OUT/setup
+runuser -u newuser -- env HOME=/home/newuser PQCGATE_BIN=$PQCGATE_BIN PQCGATE_UI_HELPER=$PQCGATE_UI_HELPER \
+  xvfb-run -a -s "-screen 0 1280x800x24" timeout 120 python3 ./pqcgate-ui --setup --selftest $OUT/setup >/tmp/ui3.log 2>&1
+rc=$?
+grep -E "^UI (PASS|FAIL|RESULT)" /tmp/ui3.log
+if [ $rc -eq 0 ] && grep -q "UI RESULT: PASS" /tmp/ui3.log; then ok "setup assistant self-test (just for me)"; else bad "setup assistant rc=$rc"; grep -v "^UI" /tmp/ui3.log | tail -20; fi
+NEW=/home/newuser/.config/pqcgate/pqcgate.yaml
+runuser -u newuser -- $B/pqcgate check -c $NEW >/dev/null 2>&1 && ok "the assistant's config passes pqcgate check" || bad "assistant config: $(head -30 $NEW 2>&1)"
+[ "$(stat -c '%a %U' /home/newuser/.config/pqcgate/selfsigned-key.pem 2>&1)" = "600 newuser" ] && ok "self-signed key 0600, owned by the user" || bad "key: $(stat -c '%a %U' /home/newuser/.config/pqcgate/selfsigned-key.pem 2>&1)"
+# The per-user gateway from that config starts (port 3587, above 1024).
+runuser -u newuser -- $B/pqcgate run -c $NEW >/tmp/usergw.log 2>&1 &
+UG=$!; sleep 1.5
+kill -0 $UG 2>/dev/null && ok "a per-user gateway runs from the assistant's config" || { bad "per-user gateway"; cat /tmp/usergw.log; }
+kill $UG 2>/dev/null; wait $UG 2>/dev/null
 
 
 # ---------- log reduction on the live log ----------
@@ -154,5 +176,5 @@ write_cfg "  reduction: none"; sed -i 's/127.0.0.1:3787/0.0.0.0:3787/' $CFG
 $B/pqcgate check -c $CFG 2>&1 | grep -q loopback && ok "non-loopback status endpoint refused" || bad "status endpoint exposure not refused"
 
 kill $GW 2>/dev/null; wait $GW 2>/dev/null
-echo "=== $PRETTY_NAME GTK panel + log reduction: $PASS passed, $FAIL failed ==="
+echo "=== $PRETTY_NAME desktop app + log reduction: $PASS passed, $FAIL failed ==="
 [ $FAIL = 0 ]

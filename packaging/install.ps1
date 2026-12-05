@@ -34,6 +34,8 @@ if (-not ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal
 $Data = Join-Path $env:ProgramData 'pqcgate'
 $Cfg  = Join-Path $Data 'pqcgate.yaml'
 $Exe  = Join-Path $Prefix 'pqcgate.exe'
+$Ui   = Join-Path $Prefix 'pqcgate-ui.exe'
+$Lnk  = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\PQC Gate.lnk'
 function Say($m) { Write-Host "pqcgate: $m" }
 function Invoke-Pqcgate { & $Exe @args; if ($LASTEXITCODE -ne 0) { throw "pqcgate $args failed (exit $LASTEXITCODE)" } }
 
@@ -42,6 +44,13 @@ function Stop-PqcService {
   if ($s -and $s.Status -ne 'Stopped') {
     Stop-Service pqcgate -Force
     $s.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+  }
+}
+
+# The desktop app locks its exe while open (in the window or the tray).
+function Stop-PqcUi {
+  Get-Process pqcgate-ui -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Ui } | ForEach-Object {
+    Stop-Process -Id $_.Id -Force; Say 'closed the running PQC Gate app'
   }
 }
 
@@ -59,6 +68,8 @@ if ($Uninstall) {
     if (Test-Path $Exe) { Invoke-Pqcgate service uninstall } else { sc.exe delete pqcgate | Out-Null }
     Say 'removed the pqcgate service'
   }
+  Stop-PqcUi
+  if (Test-Path $Lnk) { Remove-Item -Force $Lnk }
   Set-MachinePath $false
   if (Test-Path $Prefix) { Remove-Item -Recurse -Force $Prefix; Say "removed $Prefix" }
   if ($Purge) {
@@ -76,9 +87,19 @@ if (-not (Test-Path $src)) { throw "install.ps1: $src not found; run this from t
 $svc = Get-Service pqcgate -ErrorAction SilentlyContinue
 $wasRunning = $svc -and $svc.Status -eq 'Running'
 Stop-PqcService
+Stop-PqcUi
 
 New-Item -ItemType Directory -Force $Prefix | Out-Null
 Copy-Item -Force $src $Exe
+$uiSrc = Join-Path $PSScriptRoot 'pqcgate-ui.exe'
+if (Test-Path $uiSrc) {
+  Copy-Item -Force $uiSrc $Ui
+  # Start menu entry for all users.
+  $sh = (New-Object -ComObject WScript.Shell).CreateShortcut($Lnk)
+  $sh.TargetPath = $Ui; $sh.WorkingDirectory = $Prefix; $sh.Description = 'Watch and configure the pqcgate gateway'
+  $sh.Save()
+  Say "installed $Ui (Start menu: PQC Gate)"
+}
 foreach ($f in 'README.md', 'LICENSE', 'CHANGELOG.md') {
   $p = Join-Path $PSScriptRoot $f; if (Test-Path $p) { Copy-Item -Force $p $Prefix }
 }
@@ -123,6 +144,7 @@ if (-not $NoService) {
 
 if (-not $Start -and -not $wasRunning) {
   Write-Host ''
-  Write-Host "Next: edit $Cfg, run 'pqcgate check -c `"$Cfg`"', then 'Start-Service pqcgate'."
+  Write-Host "Next: open PQC Gate from the Start menu to set up and start the gateway,"
+  Write-Host "or edit $Cfg, run 'pqcgate check -c `"$Cfg`"', then 'Start-Service pqcgate'."
   Write-Host '(Open a new shell for pqcgate to be on PATH.)'
 }

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=PQC Gate
+GenericName=Post-Quantum Gateway
+Comment=Switches, allowlist, listeners, logging and live activity for the pqcgate gateway
+Keywords=pqcgate;post-quantum;ML-KEM;TLS;mail;gateway;
+Exec=pqcgate-ui
+Icon=io.github.silvieon.PqcGate
+Terminal=false
+Categories=GTK;GNOME;Network;Security;System;
+StartupNotify=true
