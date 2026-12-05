@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pqcgate package repositories</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+  pre { background: #f4f4f4; padding: .75rem 1rem; overflow-x: auto; border-radius: 4px; font-size: 14px; }
+  code { font-size: 14px; }
+  h2 { margin-top: 2rem; }
+  @media (prefers-color-scheme: dark) { body { background: #161616; color: #e6e6e6; } pre { background: #262626; } a { color: #8ab4f8; } }
+</style>
+</head>
+<body>
+<h1>pqcgate package repositories</h1>
+<p>Signed apt, dnf and apk repositories for <a href="https://github.com/silvieon/pqcgate">pqcgate</a>.
+Two channels: <code>beta</code> gets every release, including prereleases; <code>stable</code> gets only final releases.
+The commands below use <code>beta</code>.</p>
+
+<p>Signing key (apt and dnf): <a href="pqcgate.asc">pqcgate.asc</a>, fingerprint<br>
+<code>07F3 E61E 2F66 6B58 F13C  0346 8C09 BE45 0C21 DC97</code><br>
+Alpine key: <a href="pqcgate-packages.rsa.pub">pqcgate-packages.rsa.pub</a></p>
+
+<h2>Debian / Ubuntu</h2>
+<pre>sudo install -d /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/pqcgate.gpg https://silvieon.github.io/pqcgate/pqcgate.gpg
+echo "deb [signed-by=/etc/apt/keyrings/pqcgate.gpg] https://silvieon.github.io/pqcgate/apt beta main" | sudo tee /etc/apt/sources.list.d/pqcgate.list
+sudo apt update &amp;&amp; sudo apt install pqcgate</pre>
+
+<h2>Fedora / RHEL / Rocky</h2>
+<pre>sudo curl -fsSLo /etc/yum.repos.d/pqcgate-beta.repo https://silvieon.github.io/pqcgate/rpm/pqcgate-beta.repo
+sudo dnf install pqcgate</pre>
+
+<h2>Alpine</h2>
+<pre>wget -qO- https://silvieon.github.io/pqcgate/pqcgate-packages.rsa.pub | sudo tee /etc/apk/keys/pqcgate-packages.rsa.pub &gt;/dev/null
+echo "https://silvieon.github.io/pqcgate/apk/beta" | sudo tee -a /etc/apk/repositories
+sudo apk update &amp;&amp; sudo apk add pqcgate</pre>
+
+<h2>Windows (Scoop)</h2>
+<pre>scoop install https://silvieon.github.io/pqcgate/scoop/beta/pqcgate.json</pre>
+
+<p>A fresh install never starts the gateway. Edit <code>/etc/pqcgate/pqcgate.yaml</code>, run
+<code>pqcgate check -c /etc/pqcgate/pqcgate.yaml</code>, then start the service. Upgrades come
+through the normal <code>apt upgrade</code>, <code>dnf upgrade</code> or <code>apk upgrade</code>.
+Other install routes and release files: <a href="https://github.com/silvieon/pqcgate#install">README</a>,
+<a href="https://github.com/silvieon/pqcgate/releases">Releases</a>.</p>
+</body>
+</html>

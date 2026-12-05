@@ -1,0 +1,34 @@
+{
+  "version": "0.2.0-beta.4",
+  "description": "Gateway that refuses sessions not on a post-quantum (hybrid ML-KEM) channel",
+  "homepage": "https://github.com/silvieon/pqcgate",
+  "license": "Apache-2.0",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/silvieon/pqcgate/releases/download/v0.2.0-beta.4/pqcgate-0.2.0-beta.4-windows-amd64.zip",
+      "hash": "7ff16915a42d59eda746d15ae320f67c186f3e12d0eff3fd0e0bc8f141973d0c",
+      "extract_dir": "pqcgate-0.2.0-beta.4-windows-amd64"
+    },
+    "arm64": {
+      "url": "https://github.com/silvieon/pqcgate/releases/download/v0.2.0-beta.4/pqcgate-0.2.0-beta.4-windows-arm64.zip",
+      "hash": "164f7189bc96c6eb61027173ab3ea414b667f437445a765a810dd97a6535eda5",
+      "extract_dir": "pqcgate-0.2.0-beta.4-windows-arm64"
+    }
+  },
+  "bin": [
+    "pqcgate.exe",
+    "pqcgate-ui.exe"
+  ],
+  "shortcuts": [
+    [
+      "pqcgate-ui.exe",
+      "PQC Gate"
+    ]
+  ],
+  "notes": [
+    "Open PQC Gate from the Start menu: its setup assistant writes a config and installs the service.",
+    "Or from an elevated shell:",
+    "  pqcgate service install -c C:\\ProgramData\\pqcgate\\pqcgate.yaml",
+    "Example config: $dir\\deploy\\pqcgate.example.yaml. Or use $dir\\install.ps1 for a full service install."
+  ]
+}

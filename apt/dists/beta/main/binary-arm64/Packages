@@ -1,0 +1,60 @@
+Package: pqcgate-ui
+Architecture: arm64
+Version: 0.2.0~beta.4
+Priority: optional
+Section: net
+Maintainer: silvieon <silvieon@proton.me>
+Installed-Size: 5309
+Depends: pqcgate, python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, python3-ruamel.yaml | python3-yaml, pkexec | policykit-1
+Filename: pool/main/p/pqcgate-ui/pqcgate-ui_0.2.0-beta.4_arm64.deb
+Size: 2157426
+MD5sum: 6267f4af25a1767b43b12e4f166061c7
+SHA1: 0d83657c003c9d9bfc933fed41a9af48163cfa65
+SHA256: ac69b8a5a39a4998397093dd7d229da00af22fc792a35a2edc760815ee03f00d
+SHA512: fe225c8d2ecb824a779ce8d708c5f96589ce982ef8fcc6fbaa73edd15ca938201e28ddf94f0ef133b1097dfe91ef3958305ff1e4cd9a4eb9a13aceff19fc81a7
+Homepage: https://github.com/silvieon/pqcgate
+Description: Desktop app for pqcgate (GTK 4 + libadwaita).
+ Watch the gateway, edit its switches, allowlist, listeners and logging, and
+ set it up on first run. The system config and the service are changed
+ through a small helper started with pkexec, so the app runs as you.
+
+Package: pqcgate
+Architecture: arm64
+Version: 0.2.0~beta.3
+Priority: optional
+Section: net
+Maintainer: silvieon <silvieon@proton.me>
+Installed-Size: 7935
+Filename: pool/main/p/pqcgate/pqcgate_0.2.0-beta.3_arm64.deb
+Size: 3219134
+MD5sum: 6734abd2e4c90e236f23eb7024c5e5cb
+SHA1: bac434d1d0a6a924ff080aefd8577e7b63ea285f
+SHA256: f6d142adec165136aa873fccdebf96b50a1d51a5c0095f54b29adcf5bec8171a
+SHA512: 12999aac5b6860aa831c4d518e4392f5f5b3bfe6469479ebe52a0f6ef2f5a522cda47e2c3050480774c1ae685dd84a3985a45a7d6a7e57d9a641af9192cc9131
+Homepage: https://github.com/silvieon/pqcgate
+Description: Gateway that refuses sessions not on a post-quantum channel.
+ pqcgate sits in front of SMTP, IMAP, POP3, XMPP, LDAP, implicit TLS, DNS
+ (DNSSEC) and Kerberos and only lets sessions through that end up on TLS 1.3
+ with a hybrid ML-KEM key exchange, with per-protocol switches, an
+ allowlist, schedules and one JSON event log.
+
+Package: pqcgate
+Architecture: arm64
+Version: 0.2.0~beta.4
+Priority: optional
+Section: net
+Maintainer: silvieon <silvieon@proton.me>
+Installed-Size: 7945
+Filename: pool/main/p/pqcgate/pqcgate_0.2.0-beta.4_arm64.deb
+Size: 3222694
+MD5sum: e636e82f1097d954580ae5315cad47da
+SHA1: 9ca45d9af5e03d6a4513f4cfff7d6b3a0e3ec9a9
+SHA256: 6b0c8332dd4b60f5232e15c7c7636a18e0202e77ede8dfd7fc9c9be1b364c42a
+SHA512: 4e476b70f640279180d64ab83f901cf6241f74635796d5c2fa88c4b21b8c5dc10194545a74f17c8431cd565e889adbfb13bb19a3415047b8cb0ebe6ff2ca936d
+Homepage: https://github.com/silvieon/pqcgate
+Description: Gateway that refuses sessions not on a post-quantum channel.
+ pqcgate sits in front of SMTP, IMAP, POP3, XMPP, LDAP, implicit TLS, DNS
+ (DNSSEC) and Kerberos and only lets sessions through that end up on TLS 1.3
+ with a hybrid ML-KEM key exchange, with per-protocol switches, an
+ allowlist, schedules and one JSON event log.
+
