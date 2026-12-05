@@ -153,7 +153,8 @@ class Window(Adw.ApplicationWindow):
         self.revert_btn.set_sensitive(False)
         self.revert_btn.connect("clicked", lambda *_: self.revert())
         hb.pack_start(self.revert_btn)
-        self.conn = label("", css=("pill", "conn-unknown"))
+        self.conn = label("", css=("badge", "conn-unknown"))
+        self.conn.set_valign(Gtk.Align.CENTER)
         hb.pack_start(self.conn)
         main.append(hb)
 
@@ -894,7 +895,10 @@ class Window(Adw.ApplicationWindow):
             if hasattr(r, "set_subtitle_lines"):
                 r.set_subtitle_lines(1)
             r.set_tooltip_text(str(d.get("reason", "")))
-            r.add_prefix(label(v, css=("pill", "verdict-" + v)))
+            badge = label(v, css=("badge", "verdict-" + v), xalign=0.5)
+            badge.set_valign(Gtk.Align.CENTER)
+            badge.set_width_chars(11)
+            r.add_prefix(badge)
             r.add_suffix(label("%s  %s" % (d.get("switch", ""), str(d.get("ts", ""))[11:19]), css=("dim-label", "numeric")))
             self.act_group.add(r)
             self.act_rows.append(r)

@@ -1,7 +1,7 @@
 /* pqcgate-ui stylesheet, on top of libadwaita (light and dark).
  * Override any rule in ~/.config/pqcgate/ui.css (or pass --css FILE).
  * Classes you can target:
- *   .pill .conn-ok .conn-down .conn-unknown
+ *   .badge .conn-ok .conn-down .conn-unknown
  *   .verdict-pass .verdict-allowlisted .verdict-violation .verdict-reject .verdict-off
  *   .tile .tile-num .tile-label .monospace-title
  * libadwaita's named colors (@success_color, @warning_color, @error_color,
@@ -14,7 +14,7 @@
 @define-color pq_reject     @error_color;
 @define-color pq_off        alpha(currentColor, 0.55);
 
-.pill { padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 0.85em; }
+.badge { padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 0.85em; }
 .conn-ok      { background: alpha(@pq_pass, 0.18);   color: @pq_pass; }
 .conn-down    { background: alpha(@pq_reject, 0.18); color: @pq_reject; }
 .conn-unknown { background: alpha(currentColor, 0.1); }
@@ -24,11 +24,11 @@
 .verdict-violation   { color: @pq_violation; }
 .verdict-reject      { color: @pq_reject; }
 .verdict-off         { color: @pq_off; }
-.pill.verdict-pass        { background: alpha(@pq_pass, 0.15); }
-.pill.verdict-allowlisted { background: alpha(@pq_allow, 0.15); }
-.pill.verdict-violation   { background: alpha(@pq_violation, 0.15); }
-.pill.verdict-reject      { background: alpha(@pq_reject, 0.15); }
-.pill.verdict-off         { background: alpha(currentColor, 0.08); }
+.badge.verdict-pass        { background: alpha(@pq_pass, 0.15); }
+.badge.verdict-allowlisted { background: alpha(@pq_allow, 0.15); }
+.badge.verdict-violation   { background: alpha(@pq_violation, 0.15); }
+.badge.verdict-reject      { background: alpha(@pq_reject, 0.15); }
+.badge.verdict-off         { background: alpha(currentColor, 0.08); }
 
 .tile { padding: 12px 18px; }
 .tile-num { font-size: 2em; font-weight: 800; font-feature-settings: "tnum"; }
