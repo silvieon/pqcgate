@@ -14,7 +14,7 @@ allowlist, schedules driven by the system clock, and one JSON event log.
 
 Single static Go binary for Linux and Windows. An optional desktop app comes
 with it: [native Win32](#windows-app-pqcgate-ui) on Windows, and
-[Python + GTK 4](#gtk-panel-pqcgate-gtk) on Linux. No OpenSSL dependency: TLS,
+[GTK 4 + libadwaita](#linux-app-pqcgate-ui) on Linux. No OpenSSL dependency: TLS,
 including the hybrid ML-KEM groups, comes from Go 1.26's `crypto/tls`.
 
 ## Install
@@ -65,6 +65,9 @@ wget -qO- https://silvieon.github.io/pqcgate/pqcgate-packages.rsa.pub | sudo tee
 echo "https://silvieon.github.io/pqcgate/apk/beta" | sudo tee -a /etc/apk/repositories
 sudo apk update && sudo apk add pqcgate
 ```
+
+On a desktop, also install `pqcgate-ui`, the [Linux app](#linux-app-pqcgate-ui):
+its setup assistant writes the config and starts the service for you.
 
 **Windows with Scoop**
 
@@ -310,7 +313,7 @@ change is logged as a `switch_state` event. To preview any moment, run
 
 ## Where the config lives
 
-With no `-c`, `pqcgate` and the panel look in this order and use the first
+With no `-c`, `pqcgate` and the desktop apps look in this order and use the first
 file that exists (`pqcgate config-path` prints the list):
 
 1. `$PQCGATE_CONFIG`
@@ -353,7 +356,7 @@ Each change writes a `log_settings` line, so a quiet stretch in the log can be
 told apart from a summarized one. The gateway keeps per-switch and per-verdict
 counters and the last `log.recent` decisions (default 200) in memory whatever
 the log settings are, so `pqcgate report` loses detail with reduction on, but
-the panel and the status endpoint don't. The counters reset when the gateway
+the apps and the status endpoint don't. The counters reset when the gateway
 restarts.
 
 ## Status endpoint
@@ -429,38 +432,53 @@ pqcgate-ui -c D:\pqc\test.yaml --page switches
 pqcgate-ui --setup               # also: --tray, --status 127.0.0.1:8787
 ```
 
-## GTK panel (`pqcgate-gtk`)
+## Linux app (`pqcgate-ui`)
 
-A small GTK 4 window (Python + PyGObject) with five pages:
-
-- **Overview:** status, clock, log mode, session counters, listeners.
-- **Switches:** a mode per switch, plus the effective mode now. Turning the
-  global switch up asks for confirmation first.
-- **Allowlist:** add and remove domains and CIDRs.
-- **Logging:** everything in the table above, plus the reduction counters.
-- **Activity:** recent decisions with a verdict filter.
-
-It edits the same YAML file the gateway reads, found by the search order above
-or set with `-c`. With `python3-ruamel.yaml` installed, comments and layout are
-kept. Without it, PyYAML is used and comments are lost. Before saving, the
-panel runs `pqcgate check` on the new file and refuses to save if the check
-fails. It keeps the previous file as `.bak`, writes atomically, then calls
-`POST /reload`. The live parts need `status.listen` set.
+A GNOME app (GTK 4 + libadwaita), light or dark as your desktop is set. It
+has the same pages as the [Windows app](#windows-app-pqcgate-ui): overview,
+switches, allowlist, listeners (with an editor), logging and activity, in a
+sidebar like GNOME Settings. It needs libadwaita 1.1 or later (Ubuntu 22.04,
+Debian 12, Fedora, Alpine 3.22). Open **PQC Gate** from the app grid.
 
 ```sh
-sudo apt install python3-gi gir1.2-gtk-4.0 python3-ruamel.yaml   # Fedora: python3-gobject gtk4 python3-ruamel-yaml
-ui/install.sh            # ~/.local; or: sudo ui/install.sh --system
-pqcgate-gtk              # or: pqcgate-gtk -c /etc/pqcgate/pqcgate.yaml --css my.css
+sudo apt install pqcgate-ui        # dnf install pqcgate-ui, apk add pqcgate-ui (same repositories as pqcgate)
+pqcgate-ui                          # the usual search order; or: pqcgate-ui -c FILE --page listeners
+pqcgate-ui --setup                  # the setup assistant
 ```
 
-**Styling** is plain GTK CSS. The panel loads its bundled `style.css`, then
-`~/.config/pqcgate/ui.css`, then `--css FILE`, and later files win. Colors
-are named (`@pq_pass`, `@pq_reject` and so on), and every element has a class
-(listed at the top of `style.css`). `ui/themes/dark-terminal.css` is an example
-theme. Screenshots are in `docs/test-results/ui-screenshots/`.
+Saves work as in the Windows app: the edited file is checked with
+`pqcgate check` first, the previous one is kept as `.bak`, the write is
+atomic, and the gateway is asked to reload. With `python3-ruamel.yaml`
+(installed with the package on Debian, Ubuntu and Fedora), comments and
+layout are kept. With PyYAML only (Alpine), comments are lost.
 
-To edit `/etc/pqcgate/pqcgate.yaml`, run the panel as a user who can write it.
-A gateway run per user from `~/.config/pqcgate/` needs no root.
+The app runs as you. The system config, `/etc/pqcgate/pqcgate.yaml`, is
+readable only by root and the `pqcgate` group, so the app shows **Unlock**
+first. Unlocking, saving it, and starting, stopping or enabling the service
+run `pqcgate-ui-helper` through `pkexec`, and polkit asks for an
+administrator password (remembered for a few minutes). The helper only
+ever writes that one file, after the gateway's own check, and a self-signed
+certificate pair in `/etc/pqcgate`.
+
+**Setup assistant:** opens with `--setup`, from the main menu, or when there's
+no config anywhere. It asks the same questions as on Windows. "For this
+computer" writes `/etc/pqcgate/pqcgate.yaml` and enables and starts the
+service, with one password prompt. "Just for me" writes
+`~/.config/pqcgate/pqcgate.yaml` and runs the gateway while the app is open.
+Ports below 1024 aren't available that way, so it suggests 20000 + the port
+(20025 for SMTP).
+
+There's no tray icon, because GNOME doesn't have a tray.
+
+**From a source checkout** (other distros): `ui/install.sh` installs into
+`~/.local` (or `/usr/local` with `--system`) and builds the helper if Go is
+installed. It needs `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1` and
+`python3-ruamel.yaml` (Fedora: `python3-gobject gtk4 libadwaita
+python3-ruamel-yaml`).
+
+**Styling:** the app's `style.css` uses libadwaita's colors, so it follows the
+light and dark styles. `~/.config/pqcgate/ui.css`, then `--css FILE`, are
+loaded on top. The classes are listed at the top of `style.css`.
 
 ## Deploying in front of Postfix + Dovecot (Linux)
 
@@ -595,8 +613,10 @@ Not tested:
   them needs a real strongSwan/WireGuard pair, so the bench has no attacks for
   them.
 - arm64 builds were cross-compiled but not run.
-- The GTK panel on Windows or macOS. It's tested on Linux only. GTK and
-  PyGObject exist for both (MSYS2, Homebrew), but nobody has tried them.
+- The Linux app's polkit steps (unlocking and saving the system config,
+  service control, the "for this computer" setup): they need someone to type
+  a password. CI runs the helper itself as root, and the app and its "just
+  for me" setup under Xvfb.
 - The Windows app's UAC steps: saving the ProgramData config, service
   actions, and the "this computer" setup. They need someone to click the UAC
   prompt, so neither CI nor the non-elevated local run covers them. CI's

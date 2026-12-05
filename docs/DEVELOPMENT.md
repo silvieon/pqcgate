@@ -9,7 +9,9 @@ cmd/pqcgate/        CLI: run, check, status, probe, report, config-path, service
 cmd/pqcadv/         attacker for the bench; CheckLocal refuses public addresses
 cmd/pqcgate-ui/     Windows desktop app (Win32 controls via github.com/tailscale/walk):
                     app (window, menus, save, gateway control), pages, listener dialog,
-                    setup assistant, tray; helper_windows.go = the elevated half (UAC)
+                    setup assistant, tray; helper_windows.go = the elevated half (UAC).
+                    On Linux it builds pqcgate-ui-helper (main_linux.go, helper_linux.go),
+                    which the Linux app runs through pkexec
 internal/uicore/    UI logic with no UI code, tested on every OS: comment-keeping YAML
                     edits, validation, safe writes, first config, status client, icon
 internal/confpath/  config search order, shared by the CLI and the app
@@ -25,16 +27,20 @@ internal/krb/       minimal Kerberos ASN.1 (AS-REQ/TGS-REQ parse, PKINIT detecti
 internal/adversary/ strip/block/downgrade/intercept/rrsig-strip/ad-forge/etype-downgrade
 internal/audit/     swanctl / wg show parsers + audits
 internal/probe/     STARTTLS-aware TLS prober (pqcgate probe)
-ui/                 pqcgate-gtk: Python 3 + PyGObject, GTK 4 (tests in ui/tests, no GTK needed)
+ui/                 Linux app pqcgate-ui: Python 3 + PyGObject, GTK 4 + libadwaita 1.1+
+                    (app.py window and pages, dialogs.py listener editor and setup,
+                    widgets.py rows, config_edit.py YAML edits + polkit helper calls,
+                    selftest.py scripted run under Xvfb; tests in ui/tests, no GTK needed);
+                    desktop entry, icon, polkit action, install.sh for source installs
 test/pqctest/       test clients/servers (vulnerable servers for the bench, SMTP sender, ...)
 test/gencert/       writes a throwaway test certificate and key
 test/bench/         attack bench: Dockerfile + gw.yaml + backend.sh + bench.sh
 test/integration/   ubuntu.sh (Postfix+Dovecot), ubuntu-dns-krb.sh (BIND+Unbound+MIT KDC),
-                    ui-gtk.sh (panel under Xvfb), smoke.sh (any distro),
+                    ui-gtk.sh (Linux app under Xvfb), smoke.sh (any distro),
                     wine.sh (Windows build under Wine), windows.ps1 (real Windows host)
 deploy/             example config, systemd unit, OpenRC script, Postfix/Dovecot/Unbound/strongSwan/... snippets
 packaging/          install.sh / install.ps1 (shipped in the archives), nfpm.yaml + linux/ maintainer
-                    scripts (.deb/.rpm/.apk), keys/ (public signing keys), site/ (package site landing page)
+                    scripts (.deb/.rpm/.apk), nfpm-ui.yaml (the pqcgate-ui package), keys/ (public signing keys), site/ (package site landing page)
 scripts/            build-release.sh, build-repo.sh (package site), load-signing-keys.sh (CI)
 docs/test-results/  logs and screenshots from the recorded test runs
 ```
@@ -62,6 +68,14 @@ go build -ldflags "-H=windowsgui" -o pqcgate-ui.exe ./cmd/pqcgate-ui
 ```
 
 build-release.sh regenerates them with the release version.
+
+The Linux app runs straight from the source tree. Build the helper next to it
+first, or the setup assistant can't write certificates:
+
+```sh
+go build -o ui/pqcgate-ui-helper ./cmd/pqcgate-ui     # gitignored
+PQCGATE_BIN=$(pwd)/pqcgate ui/pqcgate-ui -c /tmp/test.yaml
+```
 
 The integration scripts each say at the top what they expect (usually binaries
 in `/opt/pqc` inside a fresh container). `.github/workflows/ci.yml` shows the
@@ -174,6 +188,13 @@ primary. The fingerprint users trust stays the same.
   release binaries use the stock toolchain.
 - **PyGObject before 3.44** (Ubuntu 22.04) can't pass a GskRenderNode back to
   GTK. The selftest's screenshots fall back to ImageMagick `import`.
+- **libadwaita 1.1** (Ubuntu 22.04) has no EntryRow, SwitchRow, SpinRow,
+  MessageDialog, AboutWindow or NavigationSplitView. `widgets.py` builds rows
+  that work on 1.1 and uses EntryRow and MessageDialog when they exist. Row
+  titles and subtitles are Pango markup: pass text through `esc()`.
+- **The polkit action** names the helper's packaged path
+  (`/usr/libexec/pqcgate-ui/pqcgate-ui-helper`). A helper elsewhere (from
+  `ui/install.sh`) still works through pkexec's generic "run as root" prompt.
 - **nfpm can't sign an .rpm with a GPG subkey whose primary is offline**
   ("signing key is encrypted"), so the .rpm is signed with `rpmsign` instead.
 - **gpg agent sockets** live in `GNUPGHOME`. On Windows, a deep path makes
@@ -203,8 +224,7 @@ primary. The fingerprint users trust stays the same.
    `deploy/`).
 2. Keep counters across restarts, or add Prometheus `/metrics` to the status
    endpoint.
-3. Package the GTK panel (.deb/.rpm or Flatpak), with a polkit helper for
-   editing `/etc/pqcgate/pqcgate.yaml` (the Windows app already does the
-   equivalent with UAC).
+3. A Flatpak of the Linux app. It would need the helper outside the sandbox
+   (or `flatpak-spawn --host pkexec`), so the packages come first.
 4. Add the IANA numbers for PQ DNSSEC algorithms (ML-DSA, SLH-DSA, FN-DSA) to
    the defaults once they are assigned.

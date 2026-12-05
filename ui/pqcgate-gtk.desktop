@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=pqcgate
-GenericName=PQC gateway control panel
-Comment=Switches, allowlist, log reduction and live activity for pqcgate
-Exec=pqcgate-gtk
-Icon=security-high
-Terminal=false
-Categories=Network;Security;System;

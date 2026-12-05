@@ -5,7 +5,7 @@ timezone: Local            # schedules use this zone; any IANA name works (also 
 log:
   file: /var/log/pqcgate/events.jsonl   # Windows: C:\ProgramData\pqcgate\events.jsonl
   stderr: true
-  # enabled: false          # write nothing (counters, status endpoint and panel keep working)
+  # enabled: false          # write nothing (counters, status endpoint and apps keep working)
   reduction: balanced       # none | balanced | quiet | off; settings below override the preset
   # level: warn             # info | warn | error; lifecycle lines are always kept
   # batch:                  # fold these verdicts into one decision_summary line per interval
@@ -13,9 +13,9 @@ log:
   #   verdicts: [pass, allowlisted, off]
   # sample: {violation: 10} # keep 1 in N individual lines per verdict
   # rate_limit: {per_second: 500, burst: 1000}
-  # recent: 200             # decisions kept in memory for the status endpoint and panel
+  # recent: 200             # decisions kept in memory for the status endpoint and apps
 
-# Local endpoint for pqcgate-gtk and scripts: loopback or unix socket only.
+# Local endpoint for the pqcgate desktop apps and scripts: loopback or unix socket only.
 status:
   listen: "127.0.0.1:8787"  # or "unix:/run/pqcgate/status.sock"; remove to turn off
 

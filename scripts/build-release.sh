@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the release: archives (with install.sh / install.ps1), .deb/.rpm/.apk
-# packages, SHA256SUMS, and the Scoop manifest OUTDIR/scoop/pqcgate.json.
+# packages (pqcgate, and the desktop app pqcgate-ui), SHA256SUMS, and the
+# Scoop manifest OUTDIR/scoop/pqcgate.json.
 # Usage: scripts/build-release.sh VERSION [OUTDIR]   (e.g. 0.2.0-beta.3; OUTDIR defaults to dist/<VERSION>)
 #
 # Optional environment:
@@ -82,8 +83,33 @@ with zipfile.ZipFile(n+".zip","w",zipfile.ZIP_DEFLATED) as z:
       cfg=$stage/nfpm.yaml; [ $p = apk ] && cfg=$stage/nfpm-apk.yaml
       "$nfpm" package -f "$(winpath "$cfg")" -p $p -t "$(winpath "$dist/$f")" >/dev/null
     done
+
+    # The desktop app, pqcgate-ui: the Python + libadwaita app and its small
+    # privileged helper (Go, built from cmd/pqcgate-ui for Linux).
+    GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
+      -ldflags "-s -w -X main.version=$v" -o "$stage/pqcgate-ui-helper" ./cmd/pqcgate-ui
+    mkdir -p "$stage/pqcgate_ui"
+    cp ui/pqcgate_ui/*.py ui/pqcgate_ui/style.css "$stage/pqcgate_ui/"
+    echo "$v" > "$stage/pqcgate_ui/VERSION"
+    sed -e "s#\${STAGE}#$(winpath "$stage")#g" -e "s#\${GOARCH}#$arch#g" -e "s#\${VERSION}#$v#g" \
+      packaging/nfpm-ui.yaml > "$stage/nfpm-ui.yaml"
+    case $v in
+      *-*) sed -e "s#^version: .*#version: ${v%%-*}\nprerelease: ${pre//./}#" \
+             -e "s#^version_schema: .*#version_schema: none#" "$stage/nfpm-ui.yaml" > "$stage/nfpm-ui-apk.yaml" ;;
+      *) cp "$stage/nfpm-ui.yaml" "$stage/nfpm-ui-apk.yaml" ;;
+    esac
+    for p in deb rpm apk; do
+      case $p in
+        deb) f=pqcgate-ui_${v}_$arch.deb ;;
+        rpm) f=pqcgate-ui-$v.$rarch.rpm ;;
+        apk) f=pqcgate-ui_${v}_$rarch.apk ;;
+      esac
+      cfg=$stage/nfpm-ui.yaml; [ $p = apk ] && cfg=$stage/nfpm-ui-apk.yaml
+      "$nfpm" package -f "$(winpath "$cfg")" -p $p -t "$(winpath "$dist/$f")" >/dev/null
+    done
+
     if [ -n "${PQC_GPG_KEY_ID:-}" ]; then
-      rpmsign --define "_gpg_name $PQC_GPG_KEY_ID" --addsign "$dist/pqcgate-$v.$rarch.rpm" >/dev/null
+      rpmsign --define "_gpg_name $PQC_GPG_KEY_ID" --addsign "$dist/pqcgate-$v.$rarch.rpm" "$dist/pqcgate-ui-$v.$rarch.rpm" >/dev/null
     fi
   fi
 done

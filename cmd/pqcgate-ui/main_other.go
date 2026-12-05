@@ -1,7 +1,7 @@
-//go:build !windows
+//go:build !windows && !linux
 
-// Command pqcgate-ui is the Windows desktop app. On Linux the desktop app is
-// pqcgate-gtk (ui/), packaged as pqcgate-ui.
+// Command pqcgate-ui is the desktop app's native part: the whole app on
+// Windows, the privileged helper on Linux. Neither exists for this OS.
 package main
 
 import (
@@ -10,6 +10,6 @@ import (
 )
 
 func main() {
-	fmt.Fprintln(os.Stderr, "pqcgate-ui is the Windows app; on Linux run pqcgate-gtk (package pqcgate-ui)")
+	fmt.Fprintln(os.Stderr, "pqcgate-ui is for Windows and Linux only")
 	os.Exit(2)
 }

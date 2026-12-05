@@ -2,7 +2,30 @@
 
 ## Unreleased
 
-A native Windows app.
+Native desktop apps: Win32 on Windows, GTK 4 + libadwaita on Linux.
+
+### Linux
+
+- **`pqcgate-ui`**, a new package in the apt, dnf and apk repositories.
+  It replaces `pqcgate-gtk` with a GNOME app (GTK 4 + libadwaita 1.1 or
+  later) that has the same pages as the Windows app: overview, switches,
+  allowlist, listeners (with an editor), logging and activity. It also has
+  the setup assistant and service control.
+- **polkit instead of running the panel as root.** The system config is
+  readable only by root and `pqcgate`, so the app asks to Unlock it. Saving
+  it and controlling the service run a small helper,
+  `/usr/libexec/pqcgate-ui/pqcgate-ui-helper`, through `pkexec`. The helper
+  writes only `/etc/pqcgate/pqcgate.yaml` (after the gateway's own check)
+  and a self-signed pair in `/etc/pqcgate`.
+- The setup assistant's "just for me" choice writes
+  `~/.config/pqcgate/pqcgate.yaml` and runs the gateway while the app is
+  open, on ports above 1024.
+- Saving a config as root now keeps the file's owner and group
+  (`root:pqcgate`).
+- Removed: the `pqcgate-gtk` command and `ui/themes/dark-terminal.css`.
+  libadwaita follows the desktop's dark style instead.
+
+### Windows
 
 - **`pqcgate-ui.exe`** (Start menu: **PQC Gate**) is a Win32 window, with a
   page each for:

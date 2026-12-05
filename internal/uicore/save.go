@@ -51,7 +51,7 @@ func Save(d *Doc, path string) error {
 
 // WriteConfig validates b and replaces path with it atomically. The previous
 // file is kept as path.bak. A new file gets mode 0640; an existing one keeps
-// its mode.
+// its mode and, on Unix when run as root, its owner and group.
 func WriteConfig(path string, b []byte) error {
 	if _, err := policy.Parse(b); err != nil {
 		return fmt.Errorf("the gateway would refuse this config, nothing was saved:\n%w", err)
@@ -61,7 +61,9 @@ func WriteConfig(path string, b []byte) error {
 		return err
 	}
 	mode := os.FileMode(0o640)
+	var old os.FileInfo
 	if st, err := os.Stat(path); err == nil {
+		old = st
 		mode = st.Mode().Perm()
 		if err := copyFile(path, path+".bak", mode); err != nil {
 			return fmt.Errorf("keep a backup: %w", err)
@@ -85,6 +87,11 @@ func WriteConfig(path string, b []byte) error {
 		return err
 	}
 	_ = os.Chmod(name, mode)
+	if old != nil {
+		if err := keepOwner(name, old); err != nil {
+			return err
+		}
+	}
 	return os.Rename(name, path)
 }
 

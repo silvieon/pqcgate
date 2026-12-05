@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3584e4"/>
+      <stop offset="1" stop-color="#1a5fb4"/>
+    </linearGradient>
+  </defs>
+  <!-- shield -->
+  <path d="M64 10 L108 26 V60 C108 88 90 108 64 118 C38 108 20 88 20 60 V26 Z" fill="url(#g)"/>
+  <path d="M64 10 L108 26 V60 C108 88 90 108 64 118 Z" fill="#000" opacity="0.08"/>
+  <!-- gate: two posts and a closed bar, with a key-exchange lattice dot grid -->
+  <rect x="38" y="44" width="10" height="46" rx="3" fill="#fff"/>
+  <rect x="80" y="44" width="10" height="46" rx="3" fill="#fff"/>
+  <rect x="38" y="58" width="52" height="9" rx="3" fill="#fff"/>
+  <g fill="#fff" opacity="0.75">
+    <circle cx="56" cy="78" r="3"/><circle cx="64" cy="78" r="3"/><circle cx="72" cy="78" r="3"/>
+    <circle cx="56" cy="86" r="3"/><circle cx="64" cy="86" r="3"/><circle cx="72" cy="86" r="3"/>
+  </g>
+  <circle cx="64" cy="34" r="5" fill="#fff"/>
+</svg>

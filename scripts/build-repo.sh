@@ -42,14 +42,18 @@ touch "$site/.nojekyll"
 sed "s#@BASE@#$base#g" "$root/packaging/site/index.html" > "$site/index.html"
 
 # Packages, per channel (the same file in two channels is one git blob).
-mkdir -p "$site/apt/pool/main/p/pqcgate"
+# Two packages: pqcgate, and the desktop app pqcgate-ui (from 0.2.0-beta.4).
+mkdir -p "$site/apt/pool/main/p/pqcgate" "$site/apt/pool/main/p/pqcgate-ui"
 cp "$dist"/pqcgate_"$v"_*.deb "$site/apt/pool/main/p/pqcgate/"
+cp "$dist"/pqcgate-ui_"$v"_*.deb "$site/apt/pool/main/p/pqcgate-ui/" 2>/dev/null || true
 for c in $channels; do
   mkdir -p "$site/rpm/$c"; cp "$dist"/pqcgate-"$v".*.rpm "$site/rpm/$c/"
+  cp "$dist"/pqcgate-ui-"$v".*.rpm "$site/rpm/$c/" 2>/dev/null || true
   # apk fetches <pkgname>-<pkgver>.apk (e.g. pqcgate-0.2.0_beta.3.apk), so the
   # site uses that name, read from the package's own .PKGINFO.
-  for f in "$dist"/pqcgate_"$v"_*.apk; do
-    a=${f##*/pqcgate_"$v"_}; a=${a%.apk}; mkdir -p "$site/apk/$c/$a"
+  for f in "$dist"/pqcgate_"$v"_*.apk "$dist"/pqcgate-ui_"$v"_*.apk; do
+    [ -f "$f" ] || continue
+    a=${f##*_"$v"_}; a=${a%.apk}; mkdir -p "$site/apk/$c/$a"
     n=$(python3 -c '
 import gzip, io, sys, tarfile
 t = tarfile.open(fileobj=io.BytesIO(gzip.decompress(open(sys.argv[1], "rb").read())), ignore_zeros=True)
@@ -77,7 +81,8 @@ print("\n".join(vs[:-int(sys.argv[1])]))' "$keep")
 for o in $old; do
   echo "pruning $o"
   find "$site/apt" "$site/rpm" "$site/apk" -type f \
-    \( -name "pqcgate_${o}_*" -o -name "pqcgate-$o.*" -o -name "pqcgate-$(apkver "$o").apk" \) -delete
+    \( -name "pqcgate_${o}_*" -o -name "pqcgate-$o.*" -o -name "pqcgate-$(apkver "$o").apk" \
+       -o -name "pqcgate-ui_${o}_*" -o -name "pqcgate-ui-$o.*" -o -name "pqcgate-ui-$(apkver "$o").apk" \) -delete
 done
 
 # apt: one pool; the stable suite lists only versions without "~" (Debian's
