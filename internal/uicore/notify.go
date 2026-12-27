@@ -7,9 +7,16 @@ import (
 	"time"
 )
 
-// NotifyEvery is the shortest time between two notifications about
-// connections. What happens in between is counted into the next one.
-const NotifyEvery = 5 * time.Minute
+const (
+	// NotifyBatch is how long a notification waits after the first session
+	// it is about, so that a burst is announced once, with the full count. It
+	// runs from the first session, not the last: steady traffic would
+	// otherwise put the notification off forever.
+	NotifyBatch = 3 * time.Second
+	// NotifyEvery is the shortest time between two notifications about
+	// connections. What happens in between is counted into the next one.
+	NotifyEvery = 5 * time.Minute
+)
 
 // Alert is one notification to show.
 type Alert struct{ Title, Text string }
@@ -24,6 +31,7 @@ type Notifier struct {
 	newest  time.Time
 	last    time.Time // when the last alert was returned
 	pending []Decision
+	first   time.Time // when the oldest pending session happened
 	refused int
 }
 
@@ -46,26 +54,46 @@ func (n *Notifier) Feed(recent []Decision, now time.Time, show bool) *Alert {
 		if !n.primed || n.prev[k] || ts.Before(n.newest) {
 			continue
 		}
-		switch d.Str("verdict") {
-		case "reject":
-			n.refused++
-			n.pending = append(n.pending, d)
-		case "violation":
-			n.pending = append(n.pending, d)
+		v := d.Str("verdict")
+		if v != "reject" && v != "violation" {
+			continue
 		}
+		if v == "reject" {
+			n.refused++
+		}
+		if len(n.pending) == 0 {
+			n.first = ts
+			if now.Before(ts) {
+				n.first = now
+			}
+		}
+		n.pending = append(n.pending, d)
 	}
 	n.primed, n.prev, n.newest = true, cur, newest
 	if !show {
 		n.clear()
 		return nil
 	}
-	if len(n.pending) == 0 || (!n.last.IsZero() && now.Sub(n.last) < NotifyEvery) {
+	if len(n.pending) == 0 || n.Wait(now) > 0 {
 		return nil
 	}
 	a := n.alert()
 	n.clear()
 	n.last = now
 	return a
+}
+
+// Wait is how long until the pending sessions are due to be announced: 0 if
+// they are due now or there are none.
+func (n *Notifier) Wait(now time.Time) time.Duration {
+	if len(n.pending) == 0 {
+		return 0
+	}
+	due := n.first.Add(NotifyBatch)
+	if t := n.last.Add(NotifyEvery); !n.last.IsZero() && t.After(due) {
+		due = t
+	}
+	return max(due.Sub(now), 0)
 }
 
 func (n *Notifier) clear() { n.pending, n.refused = nil, 0 }

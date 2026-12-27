@@ -470,7 +470,8 @@ Show in the notification area at sign-in** checked, the app starts there
 
 While the app runs, in its window or in the notification area, it notifies
 you when a connection is refused, or allowed without PQC in `report` mode: the
-first within a few seconds, then at most once every 5 minutes with a count.
+first 3 seconds after it happens, counting everything in those 3 seconds, then
+at most once every 5 minutes with the count since.
 Click a notification to open the Activity page. To turn these off, uncheck
 **File > Notify me about connections without PQC**. A session that an attacker
 intercepts while speaking PQC on both sides counts as PQC, so it isn't

@@ -32,6 +32,10 @@ func (a *app) notifyConnections(recent []uicore.Decision) {
 		a.notes.clickPage = pageIndex("Activity")
 		a.tray.ShowWarning(al.Title, al.Text)
 	}
+	// Look again when the batch is complete rather than at the next poll.
+	if d := a.notes.n.Wait(time.Now()); d > 0 && d <= uicore.NotifyBatch {
+		time.AfterFunc(d, a.kick)
+	}
 }
 
 func (a *app) messageClicked() {
