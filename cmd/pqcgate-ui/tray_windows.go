@@ -24,7 +24,7 @@ func (a *app) buildTray() error {
 			a.show()
 		}
 	})
-	ni.MessageClicked().Attach(a.show)
+	ni.MessageClicked().Attach(a.messageClicked)
 
 	add := func(text string, f func()) *walk.Action {
 		act := walk.NewAction()
@@ -93,8 +93,10 @@ func (a *app) updateTray() {
 	if lastTrayState != "" && lastTrayState != state {
 		switch {
 		case state == "down" && !a.mw.Visible():
+			a.notes.clickPage = -1
 			a.tray.ShowWarning("PQC Gate", "The gateway stopped or can't be reached.")
 		case lastTrayState == "down" && !a.mw.Visible():
+			a.notes.clickPage = -1
 			a.tray.ShowInfo("PQC Gate", "The gateway is running again.")
 		}
 	}

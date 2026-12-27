@@ -45,6 +45,7 @@ type app struct {
 
 	mw    *walk.MainWindow
 	tray  *walk.NotifyIcon
+	notes connectionNotes
 	icons map[string]*walk.Icon
 
 	nav                   *walk.ListBox
@@ -57,6 +58,7 @@ type app struct {
 	actRestart            *walk.Action
 	actInstall, actUninst *walk.Action
 	actAutostart          *walk.Action
+	actNotify             *walk.Action
 	trayStart, trayStop   *walk.Action
 
 	ov  overviewWidgets
@@ -172,6 +174,7 @@ func (a *app) build() error {
 				Action{Text: "&Revert to the saved file", OnTriggered: a.revert},
 				Separator{},
 				Action{AssignTo: &a.actAutostart, Text: "Show in the notification area at &sign-in", Checkable: true, Checked: autostartEnabled(), OnTriggered: a.toggleAutostart},
+				Action{AssignTo: &a.actNotify, Text: "&Notify me about connections without PQC", Checkable: true, Checked: notifyEnabled(), OnTriggered: a.toggleNotify},
 				Separator{},
 				Action{Text: "E&xit", OnTriggered: a.exit},
 			}},
@@ -237,6 +240,7 @@ func (a *app) build() error {
 		a.mw.Hide()
 		if !a.hiddenNoted && a.tray != nil {
 			a.hiddenNoted = true
+			a.notes.clickPage = -1
 			a.tray.ShowInfo("PQC Gate is still here", "It keeps watching the gateway from the notification area. Right-click the icon to quit.")
 		}
 	})
@@ -591,7 +595,7 @@ func (a *app) poll() {
 			err = errors.New("the status endpoint is off (status.listen in the config)")
 		} else {
 			c := &uicore.Client{Addr: addr, Timeout: 1500 * time.Millisecond}
-			if st, err = c.Status(); err == nil && !paused {
+			if st, err = c.Status(); err == nil { // also while paused, for the notifications
 				rec, _ = c.Recent(200)
 			}
 		}
@@ -607,6 +611,9 @@ func (a *app) applyStatus(svc serviceInfo, st *uicore.Status, rec []uicore.Decis
 	a.svc, a.status, a.statusErr = svc, st, err
 	if !paused {
 		a.recent = rec
+	}
+	if st != nil && rec != nil {
+		a.notifyConnections(rec)
 	}
 	if a.child != nil && a.child.ProcessState != nil {
 		a.child = nil
