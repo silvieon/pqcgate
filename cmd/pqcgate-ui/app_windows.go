@@ -698,17 +698,19 @@ func (a *app) start() {
 
 // startChild runs "pqcgate run" hidden, for a config that isn't the
 // service's (or before the service is installed).
-func (a *app) startChild() {
+func (a *app) startChild() { a.startChildWith(a.path) }
+
+func (a *app) startChildWith(config string) {
 	exe := pqcgateExe()
 	if exe == "" {
 		a.errorBox("Start", errors.New("pqcgate.exe wasn't found next to pqcgate-ui.exe"))
 		return
 	}
-	if !fileExists(a.path) {
-		a.errorBox("Start", fmt.Errorf("there's no config at %s yet; run the setup assistant first", a.path))
+	if !fileExists(config) {
+		a.errorBox("Start", fmt.Errorf("there's no config at %s yet; run the setup assistant first", config))
 		return
 	}
-	cmd := exec.Command(exe, "run", "-c", a.path)
+	cmd := exec.Command(exe, "run", "-c", config)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
 	if err := cmd.Start(); err != nil {
 		a.errorBox("Start", err)
@@ -721,7 +723,7 @@ func (a *app) startChild() {
 			if a.child == cmd {
 				a.child = nil
 				if err != nil && !a.quitting {
-					a.say("The gateway stopped: "+err.Error()+". Check the config, or run pqcgate run -c \""+a.path+"\" in a terminal to see why.", colBad)
+					a.say("The gateway stopped: "+err.Error()+". Check the config, or run pqcgate run -c \""+config+"\" in a terminal to see why.", colBad)
 				}
 			}
 			a.kick()
@@ -737,9 +739,36 @@ func (a *app) stop() {
 		a.info("Stopped the gateway started from this window.")
 		return
 	}
-	if a.svc.Installed {
+	if a.serviceActive() {
 		a.serviceJob("Stop the service", job{Service: []string{"stop"}})
+		return
 	}
+	a.stopOther("Stop the gateway", func() { a.ok("Stopped the gateway.") })
+}
+
+// serviceActive: the service is what's running, rather than a gateway
+// started some other way while the service is stopped.
+func (a *app) serviceActive() bool { return a.svc.Installed && a.svc.State != "stopped" }
+
+// stopOther stops a gateway that is neither the service nor started from
+// this window, then calls done on the UI thread.
+func (a *app) stopOther(what string, done func()) {
+	addr := a.addr
+	if a.status == nil {
+		a.fail(what + ": the gateway can't be reached.")
+		return
+	}
+	go func() {
+		err := stopGatewayAt(addr)
+		a.mw.Synchronize(func() {
+			if err != nil {
+				a.errorBox(what, err)
+			} else {
+				done()
+			}
+			a.kick()
+		})
+	}()
 }
 
 func (a *app) restart() {
@@ -748,9 +777,16 @@ func (a *app) restart() {
 		time.AfterFunc(time.Second, func() { a.mw.Synchronize(a.startChild) })
 		return
 	}
-	if a.svc.Installed {
+	if a.serviceActive() {
 		a.serviceJob("Restart the service", job{Service: []string{"restart"}})
+		return
 	}
+	// Restart it with the config it was using, which may not be the one open here.
+	config := a.path
+	if a.status != nil && filepath.IsAbs(a.status.Config) {
+		config = a.status.Config
+	}
+	a.stopOther("Restart the gateway", func() { a.startChildWith(config) })
 }
 
 func (a *app) installService() {

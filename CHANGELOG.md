@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Windows
+
+- **Stop and Restart work on any gateway you can stop.** In the desktop app
+  they did nothing when the gateway wasn't the service and wasn't started from
+  that window (for example, from a Startup shortcut). The app now finds the
+  process behind the status endpoint and stops it if it is `pqcgate.exe`.
+  After a restart, the gateway belongs to the app's window.
+
 ## 0.2.0-beta.4 (2026-12-05)
 
 Native desktop apps: Win32 on Windows, GTK 4 + libadwaita on Linux.
