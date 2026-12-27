@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Windows
+
+- **Stop and Restart work on any gateway you can stop.** In the desktop app
+  they did nothing when the gateway wasn't the service and wasn't started from
+  that window (for example, from a Startup shortcut). The app now finds the
+  process behind the status endpoint and stops it if it is `pqcgate.exe`.
+  After a restart, the gateway belongs to the app's window.
+- **Notifications about connections.** The app shows one when a session is
+  refused, or allowed without PQC in report mode. It appears 3 seconds
+  after the first such session, so a burst is announced once with its full
+  count; after that at most one every 5 minutes, with the number of sessions
+  since the last. Click it to open the Activity page. To turn them
+  off: **File > Notify me about connections without PQC**. The app has to be
+  running, in its window or in the notification area.
+
 ## 0.2.0-beta.4 (2026-12-05)
 
 Native desktop apps: Win32 on Windows, GTK 4 + libadwaita on Linux.

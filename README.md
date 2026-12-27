@@ -447,7 +447,7 @@ in Explorer.
 
 | Menu | Items |
 |---|---|
-| **File** | Setup assistant; Open a config file (edit another file); Show the config folder; Save and reload (Ctrl+S); Revert to the saved file; Show in the notification area at sign-in; Exit |
+| **File** | Setup assistant; Open a config file (edit another file); Show the config folder; Save and reload (Ctrl+S); Revert to the saved file; Show in the notification area at sign-in; Notify me about connections without PQC; Exit |
 | **Gateway** | Start, Stop, Restart; Install as a Windows service; Uninstall the Windows service; Open the event log |
 | **Help** | Documentation (this page); About PQC Gate |
 
@@ -467,6 +467,15 @@ says when that changes. Click the icon to open the window. Right-click it for
 Open PQC Gate, Start the gateway, Stop the gateway and Exit. With **File >
 Show in the notification area at sign-in** checked, the app starts there
 (`--tray`) when you sign in.
+
+While the app runs, in its window or in the notification area, it notifies
+you when a connection is refused, or allowed without PQC in `report` mode: the
+first 3 seconds after it happens, counting everything in those 3 seconds, then
+at most once every 5 minutes with the count since.
+Click a notification to open the Activity page. To turn these off, uncheck
+**File > Notify me about connections without PQC**. A session that an attacker
+intercepts while speaking PQC on both sides counts as PQC, so it isn't
+announced.
 
 ### Administrator rights
 

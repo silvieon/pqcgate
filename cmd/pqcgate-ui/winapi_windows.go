@@ -21,6 +21,7 @@ var (
 	user32                 = windows.NewLazySystemDLL("user32.dll")
 	procShowWindow         = user32.NewProc("ShowWindow")
 	procSetForeground      = user32.NewProc("SetForegroundWindow")
+	procGetForeground      = user32.NewProc("GetForegroundWindow")
 	procAllowSetForeground = user32.NewProc("AllowSetForegroundWindow")
 )
 
