@@ -1,48 +1,79 @@
 # pqcgate
 
-A gateway that refuses sessions which would not end up on a post-quantum-secured
-channel. It sits in front of SMTP (inbound and outbound), the other
-STARTTLS-family protocols, DNS (DNSSEC) and Kerberos, with one shared policy over
-all of them: per-protocol switches, an opt-in global switch, a domain/IP
-allowlist, schedules driven by the system clock, and one JSON event log.
+pqcgate checks that connections to your servers are protected against future
+quantum computers, and can refuse the ones that aren't.
 
-> **Status: beta (`v0.2.0-beta.3`).** It has been tested against real Postfix,
+## What is this?
+
+**The problem.** Someone can record encrypted traffic today and decrypt it
+years from now, once quantum computers can break the key exchange most
+connections still use. TLS 1.3 has a fix, *hybrid post-quantum key exchange*
+(ML-KEM). But when one side doesn't support it, or an attacker on the network
+interferes, the connection quietly falls back to something weaker.
+
+**What pqcgate does.** It runs in front of your server, on the port clients
+connect to. For each connection it completes the TLS handshake, looks at which
+key exchange was used, and then does what you chose for that protocol:
+
+| Mode | What happens to a connection without post-quantum key exchange |
+|---|---|
+| `off` | Allowed, not checked |
+| `report` | Allowed, and logged as a violation. Start here |
+| `enforce` | Refused before it reaches your server |
+
+Because pqcgate handles the TLS itself, clients that support post-quantum key
+exchange get it even if your server software doesn't.
+
+**What it covers.** Mail (SMTP in and out, submission, IMAP, POP3), XMPP, LDAP
+and any service that uses TLS from the first byte, such as IMAPS or HTTPS. It
+applies similar checks to DNSSEC and Kerberos, and audits IKEv2 and WireGuard
+VPNs.
+
+**Who it's for.** People who run those servers, on Linux or Windows. It
+doesn't protect your own web browsing, and it isn't a VPN.
+
+**What it can't do.** It checks how the connection is encrypted, not who is on
+the other end. An attacker who intercepts a connection and speaks post-quantum
+TLS on both sides passes the check; only a client that verifies the server's
+certificate stops that. See [Limitations](#limitations).
+
+> **Status: beta (`v0.2.0-beta.4`).** It has been tested against real Postfix,
 > Dovecot, BIND, Unbound and MIT Kerberos, and the attack bench passes. It has
 > not yet been run against real Prosody, OpenLDAP or strongSwan, and its arm64
-> builds have never been run (see [Testing](#testing)). Start every switch in
-> `report` mode.
+> builds have never been run (see [Testing](#testing)).
 
-Single static Go binary for Linux and Windows. An optional desktop app comes
-with it: [native Win32](#windows-app-pqcgate-ui) on Windows, and
-[GTK 4 + libadwaita](#linux-app-pqcgate-ui) on Linux. No OpenSSL dependency: TLS,
-including the hybrid ML-KEM groups, comes from Go 1.26's `crypto/tls`.
+It's a single program with no OpenSSL dependency, plus an optional desktop app
+for [Windows](#windows-app-pqcgate-ui) and [Linux](#linux-app-pqcgate-ui).
 
 ## Install
 
-Every route below sets up the service, the `pqcgate` account and an example
-config at `/etc/pqcgate/pqcgate.yaml` (Windows: `C:\ProgramData\pqcgate\pqcgate.yaml`).
-It never overwrites a config you've edited, and it **doesn't start the
-gateway** until you've edited the config.
+| Your system | Go to |
+|---|---|
+| Windows | [Windows](#windows) |
+| Debian, Ubuntu | [Debian / Ubuntu](#debian--ubuntu) |
+| Fedora, RHEL, Rocky | [Fedora / RHEL / Rocky](#fedora--rhel--rocky) |
+| Alpine | [Alpine](#alpine) |
+| Another Linux, or no package manager | [From the release files](#from-the-release-files) |
 
-### From the signed package repositories (recommended)
+Installing doesn't start the gateway. You set it up first: with the desktop
+app's setup assistant, or by hand as in [First setup on Linux](#first-setup-on-linux).
 
-Packages are served from <https://silvieon.github.io/pqcgate/>, so upgrades
-come through `apt upgrade`, `dnf upgrade` or `apk upgrade`. There are two
-channels: `beta` gets every release, including prereleases, and `stable` gets
-only final releases. Until 0.2.0 is final, only `beta` exists.
+### Windows
 
-The apt and dnf repos are signed with this GPG key. Check its fingerprint
-before you trust it:
+With [Scoop](https://scoop.sh):
 
+```powershell
+scoop install https://silvieon.github.io/pqcgate/scoop/beta/pqcgate.json
 ```
-pqcgate packages <silvieon@proton.me>
-07F3 E61E 2F66 6B58 F13C  0346 8C09 BE45 0C21 DC97
-```
 
-The Alpine repo is signed with the RSA key `pqcgate-packages.rsa.pub`. Both
-keys are also in [packaging/keys/](packaging/keys/).
+Then open **PQC Gate** from the Start menu. Its setup assistant asks what to
+protect, writes the config and starts the gateway (see
+[Windows app](#windows-app-pqcgate-ui)). `pqcgate.exe` itself is a command-line
+program: double-clicking it only flashes a console window.
 
-**Debian / Ubuntu**
+Without Scoop, use the `.zip` [from the release files](#from-the-release-files).
+
+### Debian / Ubuntu
 
 ```sh
 sudo install -d /etc/apt/keyrings
@@ -51,14 +82,17 @@ echo "deb [signed-by=/etc/apt/keyrings/pqcgate.gpg] https://silvieon.github.io/p
 sudo apt update && sudo apt install pqcgate
 ```
 
-**Fedora / RHEL / Rocky** (dnf asks you to confirm the key's fingerprint on first use)
+### Fedora / RHEL / Rocky
+
+dnf asks you to confirm the [signing key](#package-channels-and-signing-keys)
+on first use.
 
 ```sh
 sudo curl -fsSLo /etc/yum.repos.d/pqcgate-beta.repo https://silvieon.github.io/pqcgate/rpm/pqcgate-beta.repo
 sudo dnf install pqcgate
 ```
 
-**Alpine** (OpenRC service)
+### Alpine
 
 ```sh
 wget -qO- https://silvieon.github.io/pqcgate/pqcgate-packages.rsa.pub | sudo tee /etc/apk/keys/pqcgate-packages.rsa.pub >/dev/null
@@ -66,26 +100,85 @@ echo "https://silvieon.github.io/pqcgate/apk/beta" | sudo tee -a /etc/apk/reposi
 sudo apk update && sudo apk add pqcgate
 ```
 
-On a desktop, also install `pqcgate-ui`, the [Linux app](#linux-app-pqcgate-ui):
-its setup assistant writes the config and starts the service for you.
+### First setup on Linux
 
-**Windows with Scoop**
+**On a desktop,** also install `pqcgate-ui` from the same repository and open
+**PQC Gate**. Its setup assistant writes the config and starts the service for
+you (see [Linux app](#linux-app-pqcgate-ui)).
 
-```powershell
-scoop install https://silvieon.github.io/pqcgate/scoop/beta/pqcgate.json
-```
+**On a server,** write the config yourself. This example puts pqcgate in front
+of an IMAP server, on the usual IMAPS port, in `report` mode.
 
-Then open **PQC Gate** from the Start menu. Its setup assistant writes a
-config and installs the service (see [Windows app](#windows-app-pqcgate-ui)).
-`pqcgate.exe` itself is a command-line program: double-clicking it only
-flashes a console window.
+1. Add a certificate the `pqcgate` account can read. For a trial, make a
+   self-signed one; mail clients will warn about it:
+
+   ```sh
+   sudo install -d -m 0750 -g pqcgate /etc/pqcgate/tls
+   sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 365 \
+     -subj "/CN=mail.example.com" \
+     -keyout /etc/pqcgate/tls/privkey.pem -out /etc/pqcgate/tls/fullchain.pem
+   sudo sh -c 'chgrp pqcgate /etc/pqcgate/tls/*.pem && chmod 0640 /etc/pqcgate/tls/*.pem'
+   ```
+
+2. Replace the contents of `/etc/pqcgate/pqcgate.yaml` with:
+
+   ```yaml
+   log: {file: /var/log/pqcgate/events.jsonl}
+   status: {listen: "127.0.0.1:8787"}
+   switches:
+     implicit_tls: {mode: report}
+   listeners:
+     - name: imaps
+       protocol: tls
+       listen: "0.0.0.0:993"         # where clients connect
+       backend: "127.0.0.1:1143"     # your IMAP server, without TLS, on this machine only
+       cert: /etc/pqcgate/tls/fullchain.pem
+       key: /etc/pqcgate/tls/privkey.pem
+   ```
+
+   Your IMAP server has to give up port 993 and listen on `127.0.0.1:1143`
+   instead.
+
+   > **Don't start the installed example config unchanged.** It listens for
+   > every protocol, enforces on submission, IMAP and POP3, and switches
+   > inbound SMTP to `enforce` on 2027-01-01. Use it as a reference.
+
+3. Check the config and start the service:
+
+   ```sh
+   sudo pqcgate check -c /etc/pqcgate/pqcgate.yaml
+   sudo systemctl enable --now pqcgate      # Alpine: sudo rc-update add pqcgate && sudo rc-service pqcgate start
+   ```
+
+4. Test it, then see who connects without post-quantum key exchange:
+
+   ```sh
+   pqcgate probe -starttls tls 127.0.0.1:993
+   sudo pqcgate report -log /var/log/pqcgate/events.jsonl
+   ```
+
+Switch to `enforce` once the report shows nobody you need would be refused.
+For a full mail server, see
+[Deploying in front of Postfix + Dovecot](#deploying-in-front-of-postfix--dovecot-linux).
+
+### Upgrading and removing
+
+Upgrades come through your package manager (`apt upgrade`, `dnf upgrade`,
+`apk upgrade`, `scoop update pqcgate`). They never overwrite a config you've
+edited.
+
+To remove pqcgate, use the package manager, `install.sh --uninstall`, or
+`install.ps1 -Uninstall`. With the scripts, add `--purge` / `-Purge` to also
+delete the config and logs.
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ### From the release files
 
 All files are on the [Releases](https://github.com/silvieon/pqcgate/releases)
 page. Check them against `SHA256SUMS`. The `.rpm` and `.apk` files are signed
-with the keys above. In the commands below, replace `VERSION` with the release
-(for example `0.2.0-beta.3`).
+with the [keys below](#package-channels-and-signing-keys). In these commands,
+replace `VERSION` with the release (for example `0.2.0-beta.4`).
 
 - **Debian / Ubuntu:** `sudo apt install ./pqcgate_VERSION_amd64.deb`
 - **Fedora / RHEL / Rocky:** `sudo dnf install ./pqcgate-VERSION.x86_64.rpm`
@@ -110,22 +203,32 @@ all users. Or skip the script: run `pqcgate-ui.exe` from the extracted folder,
 and its setup assistant does the same job.
 
 arm64 files are next to the amd64 ones (`arm64` for deb, `aarch64` for rpm and apk).
+The `pqcadv` attack tool is in the archives only; the packages and install
+scripts leave it out.
 
 ### From source
 
-Go 1.26 or newer; this installs the binary only:
+Go 1.26 or newer; this installs the binary only, without a service or config:
 `go install github.com/silvieon/pqcgate/cmd/pqcgate@latest`
 
-Then edit the config, run `pqcgate check -c <config>`, and start the service
-(`systemctl enable --now pqcgate`, `rc-update add pqcgate && rc-service pqcgate start`,
-or `Start-Service pqcgate`). To remove it, use the package manager,
-`install.sh --uninstall`, or `install.ps1 -Uninstall`. Add `--purge` /
-`-Purge` to also delete the config and logs.
+How to build and test: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-The `pqcadv` attack tool is in the archives only, never installed.
+### Package channels and signing keys
 
-What changed in each version: [CHANGELOG.md](CHANGELOG.md). How to build and
-test: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Packages are served from <https://silvieon.github.io/pqcgate/>. There are two
+channels: `beta` gets every release, including prereleases, and `stable` gets
+only final releases. Until 0.2.0 is final, only `beta` exists.
+
+The apt and dnf repos are signed with this GPG key. Check its fingerprint
+before you trust it:
+
+```
+pqcgate packages <silvieon@proton.me>
+07F3 E61E 2F66 6B58 F13C  0346 8C09 BE45 0C21 DC97
+```
+
+The Alpine repo is signed with the RSA key `pqcgate-packages.rsa.pub`. Both
+keys are also in [packaging/keys/](packaging/keys/).
 
 ## What "PQC-secured" means here, and what the switch can and cannot see
 
