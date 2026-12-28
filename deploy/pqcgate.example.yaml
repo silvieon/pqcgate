@@ -1,5 +1,7 @@
 # pqcgate example policy. Every switch is off unless set here.
 # Modes: off | report (allow, log, tag) | enforce (refuse non-PQC sessions).
+# Nothing here enforces, now or on a later date: that is yours to turn on, once
+# `pqcgate report` shows who it would refuse.
 timezone: Local            # schedules use this zone; any IANA name works (also on Windows)
 
 log:
@@ -54,18 +56,18 @@ allowlist:
 switches:
   smtp_inbound:
     mode: report
-    schedule:
-      phases:
-        - {from: "2027-01-01", mode: enforce}
-      windows:                                # optional weekly overrides from the system clock
-        - {days: [sat, sun], start: "00:00", end: "24:00", mode: report}
+    # schedule:
+    #   phases:                               # the mode changes by itself on these dates
+    #     - {from: "2030-01-01", mode: enforce}
+    #   windows:                              # optional weekly overrides from the system clock
+    #     - {days: [sat, sun], start: "00:00", end: "24:00", mode: report}
   smtp_outbound:
     mode: report
     allowlist:
       domains: [classical-only-partner.example]
-  submission: {mode: enforce}
-  imap:       {mode: enforce}
-  pop3:       {mode: enforce}
+  submission: {mode: report}
+  imap:       {mode: report}
+  pop3:       {mode: report}
   xmpp:       {mode: report}
   ldap:       {mode: report}
   implicit_tls: {mode: report}

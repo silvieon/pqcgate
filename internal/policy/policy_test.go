@@ -315,3 +315,26 @@ func TestLogAndStatusConfig(t *testing.T) {
 		}
 	}
 }
+
+// Packages and installers put the example in place as the first config, so
+// starting it must never refuse anyone, now or on a later date.
+func TestExampleNeverEnforces(t *testing.T) {
+	c, err := Load("../../deploy/pqcgate.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range KnownSwitches {
+		// Every 6 hours for a week catches weekly windows; every week to 2040, dated phases.
+		start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		for i := 0; i < 28; i++ {
+			if e := c.EffectiveAt(n, start.Add(time.Duration(i)*6*time.Hour)); e.Mode == Enforce {
+				t.Fatalf("%s enforces", n)
+			}
+		}
+		for d := start; d.Year() < 2040; d = d.AddDate(0, 0, 7) {
+			if e := c.EffectiveAt(n, d); e.Mode == Enforce {
+				t.Fatalf("%s enforces at %s", n, d.Format(time.DateOnly))
+			}
+		}
+	}
+}
