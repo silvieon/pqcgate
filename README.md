@@ -492,7 +492,9 @@ asks:
 3. the addresses: where the gateway listens, and where the real server
    moves to;
 4. a certificate: yours, or a self-signed one for testing;
-5. how strict to start (report is recommended).
+5. how strict to start (report is recommended), and whether to show PQC Gate
+   in the notification area when you sign in (on for a first setup). You get
+   [notifications](#notification-area) only while the app is running.
 
 It shows the config before writing it. Then it writes the config and installs
 and starts the service, with a single UAC prompt. You can run it again later
