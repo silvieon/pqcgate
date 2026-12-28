@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.5 (2026-12-28)
 
 ### Check your config if it started as the example
 
