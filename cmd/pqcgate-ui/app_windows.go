@@ -541,12 +541,15 @@ func (a *app) exit() {
 	walk.App().Exit(0)
 }
 
-func (a *app) toggleAutostart() {
-	on := a.actAutostart.Checked()
+func (a *app) toggleAutostart() { a.applyAutostart(a.actAutostart.Checked()) }
+
+// applyAutostart sets whether the app starts at sign-in, and makes the menu
+// item show the result.
+func (a *app) applyAutostart(on bool) {
 	if err := setAutostart(on); err != nil {
 		a.errorBox("Sign-in", err)
-		a.actAutostart.SetChecked(!on)
 	}
+	a.actAutostart.SetChecked(autostartEnabled())
 }
 
 func (a *app) openLog() {

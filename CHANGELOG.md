@@ -16,6 +16,10 @@
   since the last. Click it to open the Activity page. To turn them
   off: **File > Notify me about connections without PQC**. The app has to be
   running, in its window or in the notification area.
+- **The setup assistant offers to start the app at sign-in,** in the
+  notification area. The checkbox is on for a first setup; running the
+  assistant again keeps your current choice. **File > Show in the notification
+  area at sign-in** still changes it.
 
 ## 0.2.0-beta.4 (2026-12-05)
 

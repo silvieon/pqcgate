@@ -21,6 +21,7 @@ type setupAnswers struct {
 	setup      uicore.Setup
 	selfSigned bool
 	service    bool // system: install (or restart) the service; user: start a session gateway
+	tray       bool // start this app in the notification area at sign-in
 }
 
 func userDataDir() string { return filepath.Join(os.Getenv("APPDATA"), "pqcgate") }
@@ -68,6 +69,7 @@ func (a *app) runSetup() {
 		a.path = dest
 		a.load()
 		a.ok("Wrote " + dest + ".")
+		a.applyAutostart(ans.tray)
 		if ans.service {
 			a.startChild()
 		}
@@ -110,6 +112,7 @@ func (a *app) runSetup() {
 				} else {
 					a.ok("Wrote " + dest + ". Start the gateway from the Gateway menu.")
 				}
+				a.applyAutostart(ans.tray)
 			}
 			a.kick()
 		})
@@ -129,7 +132,7 @@ func (a *app) setupDialog() (setupAnswers, bool) {
 		rbSelf, rbFiles                  *walk.RadioButton
 		filesBox                         *walk.Composite
 		rbReport, rbEnforce, rbOff       *walk.RadioButton
-		doService                        *walk.CheckBox
+		doService, doTray                *walk.CheckBox
 		review                           *walk.TextEdit
 		addrHint                         *walk.Label
 	)
@@ -178,6 +181,7 @@ func (a *app) setupDialog() (setupAnswers, bool) {
 			ans.setup.Mode = "report"
 		}
 		ans.service = doService.Checked()
+		ans.tray = doTray.Checked()
 	}
 	preview := func() string {
 		collect()
@@ -205,6 +209,12 @@ func (a *app) setupDialog() (setupAnswers, bool) {
 			b.WriteString("  - install the PQC Gate service (starts with Windows) and start it\r\n")
 		case ans.service:
 			b.WriteString("  - start the gateway for this session\r\n")
+		}
+		switch {
+		case ans.tray:
+			b.WriteString("  - show PQC Gate in the notification area when you sign in\r\n")
+		case autostartEnabled():
+			b.WriteString("  - stop showing PQC Gate in the notification area when you sign in\r\n")
 		}
 		if ans.system {
 			b.WriteString("Windows asks for administrator approval once.\r\n")
@@ -328,6 +338,9 @@ func (a *app) setupDialog() (setupAnswers, bool) {
 				dim("Report mode shows what enforcing would break. You can change this any time on the Switches page."),
 				VSpacer{Size: 8},
 				CheckBox{AssignTo: &doService, Text: "Install and start the Windows service", Checked: true},
+				// On for a first setup; later runs keep what the user chose.
+				CheckBox{AssignTo: &doTray, Text: "Show PQC Gate in the notification area when I sign in", Checked: autostartEnabled() || !fileExists(a.path)},
+				dim("Notifications about connections without PQC appear only while PQC Gate is running."),
 				VSpacer{},
 			}},
 			Composite{AssignTo: &pages[5], Layout: VBox{MarginsZero: true, Alignment: AlignHNearVNear}, Children: []Widget{
