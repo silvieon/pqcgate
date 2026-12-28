@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Check your config if it started as the example
+
+- **The example config no longer enforces anything.** In 0.2.0-beta.4 and
+  earlier it enforced submission, IMAP and POP3, and **switched inbound SMTP
+  to `enforce` on 2027-01-01**, although the package said every switch started
+  off or in report mode. Now every switch in it is off or `report`, with no
+  dated change.
+- **An upgrade doesn't change a config you've edited.** If yours began as a
+  copy of the example, look at it for that date:
+  `pqcgate status -c /etc/pqcgate/pqcgate.yaml -at 2027-01-04`. To stay in
+  report mode, remove the `schedule` under `smtp_inbound` and set the switches
+  you want to `report`.
+
 ### Windows
 
 - **Stop and Restart work on any gateway you can stop.** In the desktop app

@@ -23,7 +23,8 @@ fi
 if [ "$upgrade" = 0 ]; then
   cat <<'EOF'
 pqcgate installed. Next steps:
-  1. edit /etc/pqcgate/pqcgate.yaml (every switch starts off or in report mode)
+  1. edit /etc/pqcgate/pqcgate.yaml: keep only the listeners you need. The
+     example only reports; nothing is refused until you set a switch to enforce.
   2. pqcgate check -c /etc/pqcgate/pqcgate.yaml
   3. systemctl enable --now pqcgate     (Alpine: rc-update add pqcgate && rc-service pqcgate start)
 EOF

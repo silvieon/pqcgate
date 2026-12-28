@@ -54,7 +54,7 @@ func TestRoundTripKeepsCommentsAndSections(t *testing.T) {
 		"# krb5kdc kdc_ports = 1088",
 		"\n\nlog:\n",
 		"\n\nlisteners:\n",
-		"  submission: {mode: enforce}",
+		"  submission: {mode: report}",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("round trip lost %q", want)
@@ -64,8 +64,12 @@ func TestRoundTripKeepsCommentsAndSections(t *testing.T) {
 
 func TestModes(t *testing.T) {
 	d := example(t)
-	if d.Mode("global") != "off" || d.Mode("imap") != "enforce" || !d.HasSchedule("smtp_inbound") || d.HasSchedule("imap") {
+	if d.Mode("global") != "off" || d.Mode("imap") != "report" || d.HasSchedule("imap") {
 		t.Fatal("reading modes")
+	}
+	s, err := Parse([]byte("switches:\n  smtp_inbound: {mode: report, schedule: {phases: [{from: \"2030-01-01\", mode: enforce}]}}\n"))
+	if err != nil || !s.HasSchedule("smtp_inbound") {
+		t.Fatal("reading a schedule", err)
 	}
 	if err := d.SetMode("global", "report"); err != nil {
 		t.Fatal(err)
@@ -264,23 +268,23 @@ func TestWriteConfig(t *testing.T) {
 	if err := Save(d, p); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.SetMode("pop3", "report"); err != nil {
+	if err := d.SetMode("pop3", "enforce"); err != nil {
 		t.Fatal(err)
 	}
 	if err := Save(d, p); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(p + ".bak"); !strings.Contains(string(b), "pop3:       {mode: enforce}") {
+	if b, _ := os.ReadFile(p + ".bak"); !strings.Contains(string(b), "pop3:       {mode: report}") {
 		t.Fatal("no .bak of the previous version")
 	}
 	// Lines the edit didn't touch keep their hand alignment.
-	if b, _ := os.ReadFile(p); !strings.Contains(string(b), "  imap:       {mode: enforce}") {
+	if b, _ := os.ReadFile(p); !strings.Contains(string(b), "  imap:       {mode: report}") {
 		t.Fatalf("alignment of untouched lines lost:\n%s", b)
 	}
 	if err := WriteConfig(p, []byte("listeners: [{name: x, protocol: gopher}]\n")); err == nil {
 		t.Fatal("invalid config written")
 	}
-	if b, _ := os.ReadFile(p); !strings.Contains(string(b), "pop3: {mode: report}") {
+	if b, _ := os.ReadFile(p); !strings.Contains(string(b), "pop3: {mode: enforce}") {
 		t.Fatal("a refused write changed the file")
 	}
 	if !Writable(p) {
@@ -326,5 +330,25 @@ func TestClient(t *testing.T) {
 	}
 	if _, err := (&Client{}).Status(); err == nil {
 		t.Fatal("no address but no error")
+	}
+}
+
+// Packages and installers put the example in place as the first config, so
+// starting it must never refuse anyone, now or on a later date.
+func TestExampleNeverEnforces(t *testing.T) {
+	c, _ := reparse(t, example(t))
+	for _, n := range append([]string{"global"}, policy.KnownSwitches...) {
+		// Every 6 hours for a week catches weekly windows; every week to 2040, dated phases.
+		start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		for i := 0; i < 28; i++ {
+			if e := c.EffectiveAt(n, start.Add(time.Duration(i)*6*time.Hour)); e.Mode == policy.Enforce {
+				t.Fatalf("%s enforces", n)
+			}
+		}
+		for d := start; d.Year() < 2040; d = d.AddDate(0, 0, 7) {
+			if e := c.EffectiveAt(n, d); e.Mode == policy.Enforce {
+				t.Fatalf("%s enforces at %s", n, d.Format(time.DateOnly))
+			}
+		}
 	}
 }

@@ -140,8 +140,10 @@ of an IMAP server, on the usual IMAPS port, in `report` mode.
    instead.
 
    > **Don't start the installed example config unchanged.** It listens for
-   > every protocol, enforces on submission, IMAP and POP3, and switches
-   > inbound SMTP to `enforce` on 2027-01-01. Use it as a reference.
+   > every protocol, so use it as a reference. In 0.2.0-beta.4 and earlier it
+   > also enforces on submission, IMAP and POP3, and switches inbound SMTP to
+   > `enforce` on 2027-01-01. If your config started as a copy of it, check it
+   > with `pqcgate status -c /etc/pqcgate/pqcgate.yaml -at 2027-01-04`.
 
 3. Check the config and start the service:
 
