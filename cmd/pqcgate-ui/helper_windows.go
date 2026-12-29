@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 
 	"github.com/silvieon/pqcgate/internal/confpath"
+	"github.com/silvieon/pqcgate/internal/keyacl"
 	"github.com/silvieon/pqcgate/internal/uicore"
 )
 
@@ -69,6 +70,9 @@ func runJob(file string) int {
 					return fmt.Errorf("certificate files must be inside %s", dataDir())
 				}
 			}
+			if err := protectKeyPlace(s.Key); err != nil {
+				return err
+			}
 			if err := uicore.SelfSigned(s.Cert, s.Key, s.Host); err != nil {
 				return err
 			}
@@ -118,6 +122,28 @@ func ensureDataDir() error {
 		"*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("icacls: %v: %s", err, out)
+	}
+	return nil
+}
+
+// protectKeyPlace makes sure a key about to be written to path can't be read by
+// ordinary users, not even for a moment: the folder it goes in, and a file
+// it replaces (which keeps its permissions).
+func protectKeyPlace(path string) error {
+	dir := filepath.Dir(path)
+	if !inside(dataDir(), dir) {
+		return fmt.Errorf("the private key must be in a folder of its own inside %s", dataDir())
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	if _, err := keyacl.Protect(dir); err != nil {
+		return err
+	}
+	if _, err := os.Stat(path); err == nil {
+		if _, err := keyacl.Protect(path); err != nil {
+			return err
+		}
 	}
 	return nil
 }

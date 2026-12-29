@@ -12,6 +12,11 @@ import (
 
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
+
+	"github.com/silvieon/pqcgate/internal/confpath"
+	"github.com/silvieon/pqcgate/internal/keyacl"
+	"github.com/silvieon/pqcgate/internal/logx"
+	"github.com/silvieon/pqcgate/internal/policy"
 )
 
 const serviceName = "pqcgate"
@@ -38,9 +43,41 @@ func runAsService() bool {
 	return true
 }
 
+// protectKeys stops ordinary users from reading the private keys the config
+// names under %ProgramData%\pqcgate, which lets Users read what's inside. It
+// runs in the service before each load of the keys, so it also covers installs
+// from older versions and renewed keys. Keys elsewhere are left alone, and so
+// is a gateway running in a user's session. Failing isn't fatal: a service set
+// to a limited account can't change permissions.
+func protectKeys(cfg *policy.Config, log *logx.Logger) {
+	if !inService {
+		return
+	}
+	dir := filepath.Dir(confpath.System())
+	for _, l := range cfg.Listeners {
+		if l.Key == "" {
+			continue
+		}
+		key, ok := keyacl.Within(dir, l.Key)
+		if !ok {
+			continue
+		}
+		changed, err := keyacl.Protect(key)
+		if err != nil {
+			log.Event("key_permissions_failed", map[string]any{"listener": l.Name, "key": l.Key, "error": err.Error()})
+		} else if changed {
+			log.Event("key_permissions_fixed", map[string]any{"listener": l.Name, "key": l.Key, "why": "ordinary users could read it"})
+		}
+	}
+}
+
+// inService is set while the Service Control Manager runs us.
+var inService bool
+
 type handler struct{}
 
 func (h *handler) Execute(args []string, req <-chan svc.ChangeRequest, st chan<- svc.Status) (bool, uint32) {
+	inService = true
 	path := defaultConfigPath()
 	fs := flag.NewFlagSet("svc", flag.ContinueOnError)
 	p := fs.String("c", path, "")

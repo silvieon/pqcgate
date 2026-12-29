@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- **Built with Go 1.26.12.** Releases up to 0.2.0-beta.5 used Go 1.26.4, whose
+  standard library has known vulnerabilities that the gateway can reach,
+  several of them in its TLS code. Upgrade to get the fixes. CI now fails on
+  any known vulnerability that pqcgate's code can reach.
+- **Windows service: ordinary users can no longer read the private key.** The
+  installer and the setup assistant let every local user read all of
+  `C:\ProgramData\pqcgate`, including keys kept there. Now:
+  - the service removes that access from each key its config names in that
+    folder, when it starts and at every reload, so upgrading fixes existing
+    installs once the service restarts. It logs `key_permissions_fixed`;
+  - the `tls` folder in it is closed to ordinary users from the start.
+
+  If other people have accounts on the machine, replace the key and
+  certificate: upgrading doesn't undo a copy someone already made. If another
+  program reads the same key, give its account access by name; that is kept.
+  "Just for me" setups weren't affected.
+
 ## 0.2.0-beta.5 (2026-12-28)
 
 ### Check your config if it started as the example

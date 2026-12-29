@@ -683,9 +683,13 @@ its Gateway menu and setup assistant. From the command line:
 `pqcgate-ui.exe` to `C:\Program Files\pqcgate`, adds a Start menu entry,
 and puts the folder on PATH. It writes the example config
 to `C:\ProgramData\pqcgate\pqcgate.yaml` with Windows paths, and limits
-that folder to Administrators and SYSTEM, because the service runs as
-LocalSystem. It then registers the `pqcgate` service. The service stays
-**Manual** until you start it with `-Start`, after which it's Automatic.
+changes in that folder to Administrators and SYSTEM, because the service runs
+as LocalSystem. Other users can read the config and the log, but not the `tls`
+folder: keep private keys there. The service also removes ordinary users'
+access to any key its config names under `C:\ProgramData\pqcgate`; a key kept
+elsewhere is yours to protect. The script then registers the `pqcgate`
+service. The service stays **Manual** until you start it with `-Start`, after
+which it's Automatic.
 Rerunning the script upgrades in place: it stops the service and closes the app,
 replaces the binaries, keeps the config, and restarts the service if it was
 running.
