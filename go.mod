@@ -2,7 +2,7 @@ module github.com/silvieon/pqcgate
 
 go 1.26.0
 
-toolchain go1.26.4
+toolchain go1.26.12
 
 require (
 	github.com/miekg/dns v1.1.74

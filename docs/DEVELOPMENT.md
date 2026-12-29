@@ -49,7 +49,7 @@ docs/test-results/  logs and screenshots from the recorded test runs
 
 Go 1.26 or newer is required: the hybrid ML-KEM groups in `crypto/tls` and
 ServeMux method patterns both need it. If your default Go is older, set
-`GOTOOLCHAIN=go1.26.4`.
+`GOTOOLCHAIN=go1.26.12`.
 
 ```sh
 go vet ./...
@@ -91,6 +91,10 @@ them as local package sites, and installs and upgrades from them through
 apt, dnf and apk (`repo.sh`, in seven distro containers). The release
 workflow runs `repo.sh` again against the live site.
 
+CI's `vulncheck` job runs `govulncheck` for Linux and Windows. When it fails on
+the standard library, move to the fixed Go release in three places: `toolchain`
+in `go.mod`, and twice in `release.yml` (the job checks that they agree).
+
 ## Releasing
 
 Releases are built and signed by GitHub Actions, never on a laptop:
@@ -101,7 +105,7 @@ Releases are built and signed by GitHub Actions, never on a laptop:
 2. `git tag -a vX.Y.Z-pre.N -m "pqcgate X.Y.Z-pre.N" && git push origin vX.Y.Z-pre.N`
 
 `.github/workflows/release.yml` then:
-- builds everything with `scripts/build-release.sh` (pinned Go 1.26.4):
+- builds everything with `scripts/build-release.sh` (pinned Go 1.26.12):
   - static, trimmed Linux and Windows builds (amd64 and arm64) as archives,
     with the README, LICENSE, `deploy/` and the matching install script;
   - `.deb`, `.rpm` and `.apk` packages (nfpm), with the `.apk` signed by nfpm
