@@ -156,6 +156,7 @@ func (g *Gateway) statusDoc(info StatusInfo) map[string]any {
 		ls = append(ls, lst{l.Name, l.Protocol, l.Listen, g.Addr(l.Name), l.Switch, l.Backend})
 	}
 	o := g.Log.Options()
+	open, refused := g.limits.counts()
 	return map[string]any{
 		"version":   info.Version,
 		"config":    info.ConfigPath,
@@ -165,6 +166,10 @@ func (g *Gateway) statusDoc(info StatusInfo) map[string]any {
 		"switches":  sws,
 		"listeners": ls,
 		"allowlist": cfg.Allowlist,
+		"connections": map[string]any{
+			"open": open, "refused": refused,
+			"max_connections": cfg.Limits.Connections(), "max_per_client": cfg.Limits.PerClient(),
+		},
 		"log": map[string]any{
 			"enabled": !o.Disabled, "file": cfg.Log.File, "reduction": firstOr(cfg.Log.Reduction, "none"),
 			"level": firstOr(o.Level, "info"), "batch_interval": o.BatchInterval.String(), "batch_verdicts": o.BatchVerdicts,

@@ -21,6 +21,11 @@ log:
 status:
   listen: "127.0.0.1:8787"  # or "unix:/run/pqcgate/status.sock"; remove to turn off
 
+# Open connections allowed at once; 0 = no limit. These are the defaults.
+limits:
+  max_connections: 2000    # all listeners together
+  max_per_client: 500      # per IPv4 address or IPv6 /64; raise it if many users share one address
+
 defaults:
   require_tls13: true      # hybrid ML-KEM needs TLS 1.3
   pqc_groups: [X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024]

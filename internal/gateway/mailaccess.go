@@ -81,7 +81,7 @@ func (s *session) serveIMAP() {
 	writeLine(s.client, imapCaps(greet, true, enforcing))
 	cr := bufio.NewReader(s.client)
 	for {
-		_ = s.client.SetReadDeadline(time.Now().Add(30 * time.Minute))
+		_ = s.client.SetReadDeadline(time.Now().Add(preLoginIdle))
 		line, err := readLine(cr, imapMaxLine)
 		if err != nil {
 			return
@@ -150,7 +150,7 @@ func (s *session) afterTLS(tc net.Conn, cr *bufio.Reader, proto string) {
 		return
 	}
 	for {
-		_ = tc.SetReadDeadline(time.Now().Add(30 * time.Minute))
+		_ = tc.SetReadDeadline(time.Now().Add(preLoginIdle))
 		line, err := readLine(cr, imapMaxLine)
 		if err != nil {
 			return
@@ -231,7 +231,7 @@ func (s *session) servePOP3() {
 	writeLine(s.client, greet)
 	cr := bufio.NewReader(s.client)
 	for {
-		_ = s.client.SetReadDeadline(time.Now().Add(10 * time.Minute))
+		_ = s.client.SetReadDeadline(time.Now().Add(preLoginIdle))
 		line, err := readLine(cr, imapMaxLine)
 		if err != nil {
 			return

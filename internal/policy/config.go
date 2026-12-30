@@ -120,6 +120,7 @@ type Config struct {
 	Routes    map[string][]string `yaml:"routes"`
 	Audits    []Audit             `yaml:"audits"`
 	Status    Status              `yaml:"status"`
+	Limits    Limits              `yaml:"limits"`
 
 	loc *time.Location
 }
@@ -149,6 +150,27 @@ type LogRateLimit struct {
 // Status is the local, read-mostly HTTP endpoint the UI talks to.
 type Status struct {
 	Listen string `yaml:"listen"` // 127.0.0.1:port, [::1]:port, or unix:/path; empty: off
+}
+
+// Limits keeps clients from using up the gateway. 0 turns a limit off.
+type Limits struct {
+	MaxConnections *int `yaml:"max_connections"` // all listeners together
+	MaxPerClient   *int `yaml:"max_per_client"`  // per IPv4 address or IPv6 /64; loopback is exempt
+}
+
+const (
+	defaultMaxConnections = 2000
+	defaultMaxPerClient   = 500
+)
+
+func (l Limits) Connections() int { return limitOr(l.MaxConnections, defaultMaxConnections) }
+func (l Limits) PerClient() int   { return limitOr(l.MaxPerClient, defaultMaxPerClient) }
+
+func limitOr(p *int, d int) int {
+	if p == nil {
+		return d
+	}
+	return *p
 }
 
 type Defaults struct {
@@ -321,6 +343,11 @@ func (c *Config) finish() error {
 	}
 	for _, e := range c.validateStatus() {
 		add("%s", e)
+	}
+	for name, n := range map[string]int{"max_connections": c.Limits.Connections(), "max_per_client": c.Limits.PerClient()} {
+		if n < 0 {
+			add("limits.%s: must be 0 (no limit) or more", name)
+		}
 	}
 	if c.Defaults.RequireTLS13 == nil {
 		t := true
