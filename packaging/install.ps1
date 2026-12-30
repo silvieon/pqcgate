@@ -110,6 +110,18 @@ Set-MachinePath $true
 # so only Administrators and SYSTEM may change files under ProgramData\pqcgate.
 New-Item -ItemType Directory -Force $Data | Out-Null
 icacls $Data /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+# Users may read the config and the log (the desktop app shows both), but not
+# private keys: tls\ is for those, and only Administrators and SYSTEM can open
+# it. If someone set the service to another account, that account reads its key
+# through the Users entry, so leave an existing folder as it is.
+$Tls = Join-Path $Data 'tls'
+$acct = (Get-CimInstance Win32_Service -Filter "Name='pqcgate'").StartName
+if (-not $acct -or $acct -eq 'LocalSystem' -or -not (Test-Path $Tls)) {
+  New-Item -ItemType Directory -Force $Tls | Out-Null
+  icacls $Tls /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
+} else {
+  Say "WARNING: the service runs as $acct, so $Tls was left as it is; check that ordinary users can't read the private key in it"
+}
 
 if ($Config) {
   if (Test-Path $Cfg) { Copy-Item -Force $Cfg "$Cfg.bak" }

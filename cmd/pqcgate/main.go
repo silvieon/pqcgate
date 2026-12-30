@@ -115,6 +115,7 @@ func runGateway(ctx context.Context, path string) error {
 	}
 	defer log.Close()
 	log.Configure(cfg.LogOptions())
+	protectKeys(cfg, log)
 	g := gateway.New(cfg, log)
 	if err := g.Start(); err != nil {
 		return err
@@ -167,6 +168,7 @@ func runGateway(ctx context.Context, path string) error {
 			log.Event("reload_failed", map[string]any{"error": err.Error(), "why": why})
 			return err
 		}
+		protectKeys(nc, log)
 		if err := g.Reload(nc); err != nil {
 			log.Event("reload_failed", map[string]any{"error": err.Error(), "why": why})
 			return err

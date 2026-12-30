@@ -61,9 +61,21 @@ T 'example config rewritten for Windows paths' ($y.Contains('C:/ProgramData/pqcg
 $acl = (Get-Acl $data).Access | Where-Object { $_.IdentityReference -match 'Users$' }
 T 'Users can only read ProgramData\pqcgate' ($acl -and -not ($acl.FileSystemRights -match 'Write|Modify|FullControl')) "$($acl.FileSystemRights)"
 
-# 2. Install a real config and start.
-$tls = Join-Path $data 'tls'; New-Item -ItemType Directory -Force $tls | Out-Null
+# Who can open a file or folder, apart from SYSTEM and Administrators.
+function Others($p) {
+  @((Get-Acl $p).Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } |
+    Where-Object { $_ -notin 'S-1-5-18', 'S-1-5-32-544' })
+}
+$tls = Join-Path $data 'tls'
+T 'tls folder created, closed to ordinary users' ((Test-Path $tls) -and (Others $tls).Count -eq 0) "$(Others $tls)"
+
+# 2. Install a real config and start. One key is in the closed tls folder and
+# one next to the config, where Users can read new files.
 Copy-Item (Join-Path $Certs 'testcert.pem') "$tls\cert.pem"; Copy-Item (Join-Path $Certs 'testkey.pem') "$tls\key.pem"
+$loose = Join-Path $data 'loose-key.pem'
+Copy-Item (Join-Path $Certs 'testkey.pem') $loose
+T 'key copied into tls is closed to ordinary users' ((Others "$tls\key.pem").Count -eq 0) "$(Others "$tls\key.pem")"
+T '(setup) key next to the config starts out readable by Users' ((Others $loose) -contains 'S-1-5-32-545')
 $gw = Join-Path $env:TEMP 'pqc-gw.yaml'
 @"
 timezone: UTC
@@ -72,23 +84,31 @@ defaults: {reverse_dns: false}
 switches: {smtp_inbound: {mode: enforce}}
 listeners:
   - {name: mx, protocol: smtp, listen: "127.0.0.1:2825", backend: "127.0.0.1:2801", cert: 'C:/ProgramData/pqcgate/tls/cert.pem', key: 'C:/ProgramData/pqcgate/tls/key.pem'}
+  - {name: mx2, protocol: smtp, listen: "127.0.0.1:2826", backend: "127.0.0.1:2801", cert: 'C:/ProgramData/pqcgate/tls/cert.pem', key: 'C:/ProgramData/pqcgate/loose-key.pem'}
 "@ | Set-Content -Encoding ASCII $gw
 $o = Run-Install -Config $gw -Start
 Start-Sleep 3
 T 'install.ps1 -Config -Start: service Running' ((Svc).Status -eq 'Running') $o
 T 'service now Automatic' ((Svc).StartType -eq 'Automatic')
 T 'previous config kept as .bak' (Test-Path "$cfg.bak")
+T 'service closed the other key to ordinary users' ((Others $loose).Count -eq 0) "$(Others $loose)"
+T 'service logged the permission fix' ((Get-Content -Raw "$data\events.jsonl") -match '"event":"key_permissions_fixed"')
 T 'service passes PQC mail' (Mail pqc 250)
 T 'service refuses classical mail (454)' (Mail classical 454)
 
 # 3. Upgrade (rerun without -Start): restarted, config kept. The app is
 # left open: it locks its exe, so install.ps1 has to close it first.
 Add-Content -Path $cfg -Value '# local edit'
+# As 0.2.0-beta.5 and earlier left it: tls inherits read access for Users.
+icacls $tls /reset /T | Out-Null
+T '(setup) old install: key readable by Users' ((Others "$tls\key.pem") -contains 'S-1-5-32-545')
 $ui = Ui-Window
 $o = Run-Install
 T 'upgrade: open app closed, then replaced' ($ui.Proc.HasExited -and (Test-Path "$prog\pqcgate-ui.exe") -and $o.Contains('closed the running PQC Gate app')) $o
 Start-Sleep 3
 T 'upgrade: service Running again' ((Svc).Status -eq 'Running') $o
+T 'upgrade: key now closed to ordinary users' ((Others $tls).Count -eq 0 -and (Others "$tls\key.pem").Count -eq 0) "$(Others "$tls\key.pem")"
+T 'upgrade: config still readable by Users' ((Others $cfg) -contains 'S-1-5-32-545')
 T 'upgrade: edited config kept' ((Get-Content -Raw $cfg).Contains('# local edit'))
 T 'upgrade: still passes PQC mail' (Mail pqc 250)
 
