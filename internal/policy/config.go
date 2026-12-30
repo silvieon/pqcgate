@@ -281,13 +281,16 @@ type Listener struct {
 	Switch   string `yaml:"switch"`
 	Listen   string `yaml:"listen"`
 	Backend  string `yaml:"backend"`
-	// BackendProxyProtocol sends a HAProxy PROXY v1 line to the backend so it
+	// BackendProxyProtocol sends a HAProxy PROXY header to the backend so it
 	// sees the real client address (Postfix smtpd_upstream_proxy_protocol,
 	// Dovecot haproxy_trusted_networks, OpenLDAP pldap://, Prosody mod_net_proxy).
-	BackendProxyProtocol bool   `yaml:"backend_proxy_protocol"`
-	Cert                 string `yaml:"cert"`
-	Key                  string `yaml:"key"`
-	Hostname             string `yaml:"hostname"`
+	BackendProxyProtocol bool `yaml:"backend_proxy_protocol"`
+	// BackendProxyVersion is the PROXY protocol version, 1 or 2. OpenLDAP
+	// only accepts 2, so that is the default for ldap; elsewhere it is 1.
+	BackendProxyVersion int    `yaml:"backend_proxy_version"`
+	Cert                string `yaml:"cert"`
+	Key                 string `yaml:"key"`
+	Hostname            string `yaml:"hostname"`
 	// Outbound only.
 	VerifyCerts string `yaml:"verify"`  // none (default, opportunistic) or pkix
 	Port        int    `yaml:"mx_port"` // default 25
@@ -456,6 +459,16 @@ func (c *Config) finish() error {
 			}
 		default:
 			add("%s (%s): unknown protocol %q", where, l.Name, l.Protocol)
+		}
+		switch l.BackendProxyVersion {
+		case 0:
+			l.BackendProxyVersion = 1
+			if l.Protocol == "ldap" {
+				l.BackendProxyVersion = 2
+			}
+		case 1, 2:
+		default:
+			add("%s (%s): backend_proxy_version must be 1 or 2", where, l.Name)
 		}
 		if l.Listen == "" {
 			add("%s (%s): listen is required", where, l.Name)

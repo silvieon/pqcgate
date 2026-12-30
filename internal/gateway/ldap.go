@@ -159,7 +159,7 @@ func (s *session) serveLDAP() {
 			return
 		}
 		b.Write(msg)
-		pipe(s.client, cr, b, nil)
+		s.pipe(s.client, cr, b, nil)
 		return
 	}
 	s.client.Write(ldapExtendedResponse(id, 0, "", oidStartTLS))
@@ -176,7 +176,7 @@ func (s *session) serveLDAP() {
 	if err != nil {
 		return
 	}
-	pipe(tc, bufio.NewReader(tc), b, nil)
+	s.pipe(tc, bufio.NewReader(tc), b, nil)
 }
 
 // serveImplicitTLS fronts any implicit-TLS port (465, 993, 995, 636, 5223,
@@ -196,5 +196,5 @@ func (s *session) serveImplicitTLS() {
 	if err != nil {
 		return
 	}
-	pipe(tc, bufio.NewReader(tc), b, nil)
+	s.pipe(tc, bufio.NewReader(tc), b, nil)
 }

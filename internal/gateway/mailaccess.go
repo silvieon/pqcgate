@@ -81,7 +81,7 @@ func (s *session) serveIMAP() {
 	writeLine(s.client, imapCaps(greet, true, enforcing))
 	cr := bufio.NewReader(s.client)
 	for {
-		_ = s.client.SetReadDeadline(time.Now().Add(preLoginIdle))
+		_ = s.client.SetReadDeadline(time.Now().Add(s.gw.timeouts.preLoginIdle))
 		line, err := readLine(cr, imapMaxLine)
 		if err != nil {
 			return
@@ -126,7 +126,7 @@ func (s *session) serveIMAP() {
 				continue
 			}
 			writeLine(b, line)
-			pipe(s.client, cr, b, br)
+			s.pipe(s.client, cr, b, br)
 			return
 		}
 	}
@@ -150,7 +150,7 @@ func (s *session) afterTLS(tc net.Conn, cr *bufio.Reader, proto string) {
 		return
 	}
 	for {
-		_ = tc.SetReadDeadline(time.Now().Add(preLoginIdle))
+		_ = tc.SetReadDeadline(time.Now().Add(s.gw.timeouts.preLoginIdle))
 		line, err := readLine(cr, imapMaxLine)
 		if err != nil {
 			return
@@ -160,7 +160,7 @@ func (s *session) afterTLS(tc net.Conn, cr *bufio.Reader, proto string) {
 			tag, cmd := imapTagCmd(line)
 			if cmd != "CAPABILITY" {
 				writeLine(b, line)
-				pipe(tc, cr, b, br)
+				s.pipe(tc, cr, b, br)
 				return
 			}
 			writeLine(b, line)
@@ -176,7 +176,7 @@ func (s *session) afterTLS(tc net.Conn, cr *bufio.Reader, proto string) {
 		// pop3
 		if !strings.EqualFold(strings.TrimSpace(line), "CAPA") {
 			writeLine(b, line)
-			pipe(tc, cr, b, br)
+			s.pipe(tc, cr, b, br)
 			return
 		}
 		writeLine(b, line)
@@ -231,7 +231,7 @@ func (s *session) servePOP3() {
 	writeLine(s.client, greet)
 	cr := bufio.NewReader(s.client)
 	for {
-		_ = s.client.SetReadDeadline(time.Now().Add(preLoginIdle))
+		_ = s.client.SetReadDeadline(time.Now().Add(s.gw.timeouts.preLoginIdle))
 		line, err := readLine(cr, imapMaxLine)
 		if err != nil {
 			return
@@ -289,7 +289,7 @@ func (s *session) servePOP3() {
 				continue
 			}
 			writeLine(b, line)
-			pipe(s.client, cr, b, br)
+			s.pipe(s.client, cr, b, br)
 			return
 		}
 	}

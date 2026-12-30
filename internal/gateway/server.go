@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -37,6 +38,7 @@ type Gateway struct {
 	wg        sync.WaitGroup
 	closed    atomic.Bool
 	limits    connLimits
+	timeouts  timeouts
 
 	// Dial is used for backend and outbound connections (tests may replace it).
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
@@ -49,7 +51,7 @@ type listener struct {
 }
 
 func New(cfg *policy.Config, log *logx.Logger) *Gateway {
-	g := &Gateway{Log: log, Resolver: NewResolver(), certs: map[string]*tls.Certificate{}}
+	g := &Gateway{Log: log, Resolver: NewResolver(), certs: map[string]*tls.Certificate{}, timeouts: defaultTimeouts()}
 	d := &net.Dialer{Timeout: 30 * time.Second}
 	g.Dial = d.DialContext
 	g.cfg.Store(cfg)
@@ -319,7 +321,7 @@ func (s *session) close() {
 		s.backend.Close()
 	}
 	if s.dec != nil && !s.dec.Allow() {
-		linger(s.client)
+		linger(s.client, s.gw.timeouts.refusedLinger)
 	}
 	s.client.Close()
 }
@@ -413,7 +415,11 @@ func (s *session) dialBackend() (net.Conn, error) {
 		return nil, err
 	}
 	if s.l.BackendProxyProtocol {
-		if _, err := io.WriteString(b, proxyV1(s.client, b)); err != nil {
+		h := []byte(proxyV1(s.client, b))
+		if s.l.BackendProxyVersion == 2 {
+			h = proxyV2(s.client)
+		}
+		if _, err := b.Write(h); err != nil {
 			b.Close()
 			return nil, err
 		}
@@ -442,11 +448,30 @@ func proxyV1(client, backend net.Conn) string {
 	return fmt.Sprintf("PROXY %s %s %s %d %d\r\n", fam, sip, dip, src.Port, dst.Port)
 }
 
+// proxyV2 is the binary PROXY header for a TCP client.
+func proxyV2(client net.Conn) []byte {
+	h := []byte("\r\n\r\n\x00\r\nQUIT\n")
+	src, ok1 := client.RemoteAddr().(*net.TCPAddr)
+	dst, ok2 := client.LocalAddr().(*net.TCPAddr)
+	if !ok1 || !ok2 {
+		return append(h, 0x20, 0, 0, 0) // LOCAL: no addresses
+	}
+	fam, sip, dip := byte(0x11), src.IP.To4(), dst.IP.To4() // TCP over IPv4
+	if sip == nil || dip == nil {
+		fam, sip, dip = 0x21, src.IP.To16(), dst.IP.To16() // TCP over IPv6
+	}
+	h = append(h, 0x21, fam) // version 2, PROXY
+	h = binary.BigEndian.AppendUint16(h, uint16(2*len(sip)+4))
+	h = append(append(h, sip...), dip...)
+	h = binary.BigEndian.AppendUint16(h, uint16(src.Port))
+	return binary.BigEndian.AppendUint16(h, uint16(dst.Port))
+}
+
 // pipe copies both ways until either side closes. Any bytes already
 // buffered from the client are written to the backend first. From here on the
 // backend decides how long an idle client may stay; once the backend is gone,
 // the client can't keep the session open.
-func pipe(client net.Conn, clientBuf *bufio.Reader, backend net.Conn, backendBuf *bufio.Reader) {
+func (s *session) pipe(client net.Conn, clientBuf *bufio.Reader, backend net.Conn, backendBuf *bufio.Reader) {
 	_ = client.SetReadDeadline(time.Time{}) // left over from waiting for the first command
 	done := make(chan struct{}, 2)
 	go func() {
@@ -463,9 +488,9 @@ func pipe(client net.Conn, clientBuf *bufio.Reader, backend net.Conn, backendBuf
 		if backendBuf != nil {
 			src = backendBuf
 		}
-		_, _ = io.Copy(stallWriter{client}, src)
+		_, _ = io.Copy(stallWriter{client, s.gw.timeouts.stalledWrite}, src)
 		closeWrite(client)
-		_ = client.SetReadDeadline(time.Now().Add(afterBackendGone))
+		_ = client.SetReadDeadline(time.Now().Add(s.gw.timeouts.afterBackendGone))
 		done <- struct{}{}
 	}()
 	<-done

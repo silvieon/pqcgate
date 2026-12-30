@@ -11,12 +11,6 @@ import (
 	"github.com/silvieon/pqcgate/internal/policy"
 )
 
-func setDur(t *testing.T, p *time.Duration, v time.Duration) {
-	old := *p
-	*p = v
-	t.Cleanup(func() { *p = old })
-}
-
 func intp(n int) *int { return &n }
 
 func dialLine(t *testing.T, addr string) (net.Conn, string) {
@@ -116,10 +110,10 @@ func TestLimitsConfig(t *testing.T) {
 
 // A client that sends nothing is dropped before login.
 func TestSilentClientIsDropped(t *testing.T) {
-	setDur(t, &preLoginIdle, 200*time.Millisecond)
+	short := func(g *Gateway) { g.timeouts.preLoginIdle = 200 * time.Millisecond }
 	cp, kp := writeCert(t, t.TempDir())
 	be := fakeServer(t, imapBackend(&backendLog{}))
-	g := startGW(t, cfgFor(cp, kp, "imap", be, "switches: {imap: {mode: report}}"))
+	g := startGW(t, cfgFor(cp, kp, "imap", be, "switches: {imap: {mode: report}}"), short)
 	c, _ := dialLine(t, g.gw.Addr("front"))
 	if _, err := c.Read(make([]byte, 1)); err != io.EOF {
 		t.Errorf("want EOF, got %v", err)
@@ -129,14 +123,14 @@ func TestSilentClientIsDropped(t *testing.T) {
 // Once the client has been handed to the real server, the time allowed for
 // its first command no longer applies.
 func TestIdleAfterLoginIsLeftToTheBackend(t *testing.T) {
-	setDur(t, &preLoginIdle, 200*time.Millisecond)
+	short := func(g *Gateway) { g.timeouts.preLoginIdle = 200 * time.Millisecond }
 	cp, kp := writeCert(t, t.TempDir())
 	for proto, cmd := range map[string]string{"imap": "a LOGIN u p", "pop3": "USER u"} {
 		h := imapBackend(&backendLog{})
 		if proto == "pop3" {
 			h = pop3Backend(&backendLog{})
 		}
-		g := startGW(t, cfgFor(cp, kp, proto, fakeServer(t, h), "switches: {"+proto+": {mode: report}}"))
+		g := startGW(t, cfgFor(cp, kp, proto, fakeServer(t, h), "switches: {"+proto+": {mode: report}}"), short)
 		c, err := net.Dial("tcp", g.gw.Addr("front"))
 		if err != nil {
 			t.Fatal(err)
@@ -157,14 +151,14 @@ func TestIdleAfterLoginIsLeftToTheBackend(t *testing.T) {
 
 // When the real server hangs up, a client that stays doesn't keep its place.
 func TestClientCannotOutstayBackend(t *testing.T) {
-	setDur(t, &afterBackendGone, 200*time.Millisecond)
+	short := func(g *Gateway) { g.timeouts.afterBackendGone = 200 * time.Millisecond }
 	cp, kp := writeCert(t, t.TempDir())
 	be := fakeServer(t, func(c net.Conn) { // hangs up after one command
 		io.WriteString(c, "* OK ready\r\n")
 		bufio.NewReader(c).ReadString('\n')
 		io.WriteString(c, "a NO bye\r\n")
 	})
-	g := startGW(t, cfgFor(cp, kp, "imap", be, "switches: {imap: {mode: report}}"))
+	g := startGW(t, cfgFor(cp, kp, "imap", be, "switches: {imap: {mode: report}}"), short)
 	c, _ := dialLine(t, g.gw.Addr("front"))
 	io.WriteString(c, "a LOGIN u p\r\n")
 	deadline := time.Now().Add(5 * time.Second)

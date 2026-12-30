@@ -11,22 +11,31 @@ import (
 	"github.com/silvieon/pqcgate/internal/policy"
 )
 
-// How long a connection may sit without making progress. Variables so tests
-// don't have to wait.
-var (
+// timeouts is how long a connection may sit without making progress. Every
+// gateway has its own copy, so tests can shorten them.
+type timeouts struct {
 	// preLoginIdle: an IMAP or POP3 client that hasn't sent its first real
 	// command. After that the real server's own timeouts apply. (The 30
 	// minutes in RFC 9051 are for clients that have logged in.)
-	preLoginIdle = 3 * time.Minute
+	preLoginIdle time.Duration
 	// afterBackendGone: the real server has hung up, the client hasn't.
-	afterBackendGone = 30 * time.Second
+	afterBackendGone time.Duration
 	// stalledWrite: the client has stopped reading.
-	stalledWrite = 10 * time.Minute
+	stalledWrite time.Duration
 	// refusedLinger: how long a refused client gets to read the reason.
-	refusedLinger = 2 * time.Second
+	refusedLinger time.Duration
+}
 
-	limitLogInterval = 10 * time.Second
-)
+func defaultTimeouts() timeouts {
+	return timeouts{
+		preLoginIdle:     3 * time.Minute,
+		afterBackendGone: 30 * time.Second,
+		stalledWrite:     10 * time.Minute,
+		refusedLinger:    2 * time.Second,
+	}
+}
+
+const limitLogInterval = 10 * time.Second
 
 const (
 	limitTotal     = "max_connections"
@@ -196,21 +205,24 @@ func listenerSpec(cfg *policy.Config, name string) *policy.Listener {
 // can destroy the refusal before the client has read it (it does on
 // Windows). So: say we're done, then discard what the client still sends
 // until it hangs up, for a limited time.
-func linger(c net.Conn) {
+func linger(c net.Conn, wait time.Duration) {
 	closeWrite(c)
 	raw := c
 	if tc, ok := c.(*tls.Conn); ok {
 		raw = tc.NetConn()
 		closeWrite(raw)
 	}
-	_ = raw.SetReadDeadline(time.Now().Add(refusedLinger))
+	_ = raw.SetReadDeadline(time.Now().Add(wait))
 	_, _ = io.CopyN(io.Discard, raw, 256*1024)
 }
 
 // stallWriter gives up when the client hasn't accepted data for a while.
-type stallWriter struct{ net.Conn }
+type stallWriter struct {
+	net.Conn
+	wait time.Duration
+}
 
 func (w stallWriter) Write(p []byte) (int, error) {
-	_ = w.Conn.SetWriteDeadline(time.Now().Add(stalledWrite))
+	_ = w.Conn.SetWriteDeadline(time.Now().Add(w.wait))
 	return w.Conn.Write(p)
 }
