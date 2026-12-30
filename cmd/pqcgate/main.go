@@ -115,6 +115,7 @@ func runGateway(ctx context.Context, path string) error {
 	}
 	defer log.Close()
 	log.Configure(cfg.LogOptions())
+	warnDataDir(path, log)
 	protectKeys(cfg, log)
 	g := gateway.New(cfg, log)
 	if err := g.Start(); err != nil {

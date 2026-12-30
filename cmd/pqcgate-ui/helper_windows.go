@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,8 +62,11 @@ func runJob(file string) int {
 		if err := json.Unmarshal(b, &j); err != nil {
 			return err
 		}
-		if err := ensureDataDir(); err != nil {
-			return fmt.Errorf("prepare %s: %w", dataDir(), err)
+		// Not for stopping or removing the service: that must always work.
+		if j.SelfSigned != nil || j.Config != "" || slices.Contains(j.Service, "install") {
+			if err := keyacl.PrepareDataDir(dataDir()); err != nil {
+				return err
+			}
 		}
 		if s := j.SelfSigned; s != nil {
 			for _, p := range []string{s.Cert, s.Key} {
@@ -106,24 +110,6 @@ func runJob(file string) int {
 func inside(dir, p string) bool {
 	rel, err := filepath.Rel(dir, p)
 	return err == nil && rel != "." && !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel)
-}
-
-// ensureDataDir creates %ProgramData%\pqcgate with the same permissions as
-// install.ps1: Administrators and SYSTEM full control, Users read-only.
-func ensureDataDir() error {
-	d := dataDir()
-	if _, err := os.Stat(d); err == nil {
-		return nil
-	}
-	if err := os.MkdirAll(d, 0o755); err != nil {
-		return err
-	}
-	out, err := exec.Command("icacls", d, "/inheritance:r", "/grant:r",
-		"*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX").CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("icacls: %v: %s", err, out)
-	}
-	return nil
 }
 
 // protectKeyPlace makes sure a key about to be written to path can't be read by

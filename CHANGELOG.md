@@ -20,6 +20,12 @@
   certificate: upgrading doesn't undo a copy someone already made. If another
   program reads the same key, give its account access by name; that is kept.
   "Just for me" setups weren't affected.
+- **Windows service: the data folder must belong to an administrator.** If
+  `C:\ProgramData\pqcgate`, or something in it, was created by an ordinary
+  user, that user could have changed the service's config. `install.ps1`, the
+  setup assistant and `pqcgate service install` now stop and name the file or
+  folder. A service that is already installed keeps running and logs
+  `data_folder_not_trusted` when it starts: look for that after upgrading.
 
 ## 0.2.0-beta.5 (2026-12-28)
 

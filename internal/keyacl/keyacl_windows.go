@@ -54,11 +54,15 @@ func Protect(path string) (bool, error) {
 	return true, nil
 }
 
-// strip rewrites a "D:..." security descriptor without the broad groups.
+// strip rewrites a security descriptor's "D:..." part without the broad
+// groups. Windows puts the owner and group before it for some files, asked or
+// not.
 func strip(sddl string) (string, bool, error) {
-	if !strings.HasPrefix(sddl, "D:") {
+	i := strings.Index(sddl, "D:")
+	if i < 0 {
 		return "", false, fmt.Errorf("unexpected permissions %q", sddl)
 	}
+	sddl = sddl[i:]
 	aces := aceRE.FindAllStringSubmatch(sddl, -1)
 	// A missing (null) DACL gives everyone full control.
 	changed := strings.Contains(sddl, "NO_ACCESS_CONTROL")
