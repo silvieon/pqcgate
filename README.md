@@ -37,7 +37,7 @@ the other end. An attacker who intercepts a connection and speaks post-quantum
 TLS on both sides passes the check; only a client that verifies the server's
 certificate stops that. See [Limitations](#limitations).
 
-> **Status: beta (`v0.2.0-beta.6`).** It has been tested against real Postfix,
+> **Status: beta (`v0.2.0-beta.7`).** It has been tested against real Postfix,
 > Dovecot, BIND, Unbound, MIT Kerberos, Prosody, OpenLDAP and strongSwan, and the
 > attack bench passes. Its Windows arm64 build has never been run (see [Testing](#testing)).
 
@@ -71,6 +71,12 @@ protect, writes the config and starts the gateway (see
 program: double-clicking it only flashes a console window.
 
 Without Scoop, use the `.zip` [from the release files](#from-the-release-files).
+
+**The Windows programs aren't code-signed,** so Windows may warn about an
+unknown publisher, or show "Windows protected your PC" the first time you run
+one. Before you choose **More info > Run anyway**, check that the output of
+`Get-FileHash` on the `.zip` you downloaded matches its line in `SHA256SUMS`.
+Scoop checks this for you.
 
 ### Debian / Ubuntu
 
@@ -179,7 +185,7 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 All files are on the [Releases](https://github.com/silvieon/pqcgate/releases)
 page. Check them against `SHA256SUMS`. The `.rpm` and `.apk` files are signed
 with the [keys below](#package-channels-and-signing-keys). In these commands,
-replace `VERSION` with the release (for example `0.2.0-beta.6`).
+replace `VERSION` with the release (for example `0.2.0-beta.7`).
 
 - **Debian / Ubuntu:** `sudo apt install ./pqcgate_VERSION_amd64.deb`
 - **Fedora / RHEL / Rocky:** `sudo dnf install ./pqcgate-VERSION.x86_64.rpm`
@@ -842,6 +848,35 @@ Not tested:
   prompt, so neither CI nor the non-elevated local run covers them. CI's
   `install-windows.ps1` covers installing the app and upgrading while it's
   open.
+
+## What stays the same in 1.x
+
+This promise starts with 1.0. Until then, anything can still change, and the
+[changelog](CHANGELOG.md) says what did.
+
+From 1.0 on, in every 1.x release:
+
+- **Commands:** `pqcgate` and `pqcgate-ui` commands and options keep their
+  names and meaning.
+- **Log events:** event names, and the names and meaning of their fields, stay
+  the same.
+- **Config:** a config that works in 1.0 keeps loading and means the same.
+
+New commands, options, events, fields and settings can be added, so log
+parsers should ignore what they don't know.
+
+**Security defaults are the exception.** The default for a setting you left out
+can become stricter, for example when a key exchange group is no longer
+considered safe. The changelog will say so.
+
+**Not covered:**
+
+- the text that commands print for people to read, and the wording of
+  messages inside log events;
+- the status endpoint's JSON;
+- the `pqcadv` attack tool;
+- the WireGuard audit, with its settings and events. It is experimental: it
+  hasn't been tested against a real WireGuard interface yet.
 
 ## Limitations
 
