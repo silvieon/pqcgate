@@ -37,7 +37,7 @@ the other end. An attacker who intercepts a connection and speaks post-quantum
 TLS on both sides passes the check; only a client that verifies the server's
 certificate stops that. See [Limitations](#limitations).
 
-> **Status: beta (`v0.2.0-beta.5`).** It has been tested against real Postfix,
+> **Status: beta (`v0.2.0-beta.6`).** It has been tested against real Postfix,
 > Dovecot, BIND, Unbound and MIT Kerberos, and the attack bench passes. It has
 > not yet been run against real Prosody, OpenLDAP or strongSwan, and its arm64
 > builds have never been run (see [Testing](#testing)).
@@ -180,7 +180,7 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 All files are on the [Releases](https://github.com/silvieon/pqcgate/releases)
 page. Check them against `SHA256SUMS`. The `.rpm` and `.apk` files are signed
 with the [keys below](#package-channels-and-signing-keys). In these commands,
-replace `VERSION` with the release (for example `0.2.0-beta.5`).
+replace `VERSION` with the release (for example `0.2.0-beta.6`).
 
 - **Debian / Ubuntu:** `sudo apt install ./pqcgate_VERSION_amd64.deb`
 - **Fedora / RHEL / Rocky:** `sudo dnf install ./pqcgate-VERSION.x86_64.rpm`
