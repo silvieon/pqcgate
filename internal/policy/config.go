@@ -120,6 +120,7 @@ type Config struct {
 	Routes    map[string][]string `yaml:"routes"`
 	Audits    []Audit             `yaml:"audits"`
 	Status    Status              `yaml:"status"`
+	Limits    Limits              `yaml:"limits"`
 
 	loc *time.Location
 }
@@ -149,6 +150,27 @@ type LogRateLimit struct {
 // Status is the local, read-mostly HTTP endpoint the UI talks to.
 type Status struct {
 	Listen string `yaml:"listen"` // 127.0.0.1:port, [::1]:port, or unix:/path; empty: off
+}
+
+// Limits keeps clients from using up the gateway. 0 turns a limit off.
+type Limits struct {
+	MaxConnections *int `yaml:"max_connections"` // all listeners together
+	MaxPerClient   *int `yaml:"max_per_client"`  // per IPv4 address or IPv6 /64; loopback is exempt
+}
+
+const (
+	defaultMaxConnections = 2000
+	defaultMaxPerClient   = 500
+)
+
+func (l Limits) Connections() int { return limitOr(l.MaxConnections, defaultMaxConnections) }
+func (l Limits) PerClient() int   { return limitOr(l.MaxPerClient, defaultMaxPerClient) }
+
+func limitOr(p *int, d int) int {
+	if p == nil {
+		return d
+	}
+	return *p
 }
 
 type Defaults struct {
@@ -259,13 +281,16 @@ type Listener struct {
 	Switch   string `yaml:"switch"`
 	Listen   string `yaml:"listen"`
 	Backend  string `yaml:"backend"`
-	// BackendProxyProtocol sends a HAProxy PROXY v1 line to the backend so it
+	// BackendProxyProtocol sends a HAProxy PROXY header to the backend so it
 	// sees the real client address (Postfix smtpd_upstream_proxy_protocol,
 	// Dovecot haproxy_trusted_networks, OpenLDAP pldap://, Prosody mod_net_proxy).
-	BackendProxyProtocol bool   `yaml:"backend_proxy_protocol"`
-	Cert                 string `yaml:"cert"`
-	Key                  string `yaml:"key"`
-	Hostname             string `yaml:"hostname"`
+	BackendProxyProtocol bool `yaml:"backend_proxy_protocol"`
+	// BackendProxyVersion is the PROXY protocol version, 1 or 2. OpenLDAP
+	// only accepts 2, so that is the default for ldap; elsewhere it is 1.
+	BackendProxyVersion int    `yaml:"backend_proxy_version"`
+	Cert                string `yaml:"cert"`
+	Key                 string `yaml:"key"`
+	Hostname            string `yaml:"hostname"`
 	// Outbound only.
 	VerifyCerts string `yaml:"verify"`  // none (default, opportunistic) or pkix
 	Port        int    `yaml:"mx_port"` // default 25
@@ -321,6 +346,11 @@ func (c *Config) finish() error {
 	}
 	for _, e := range c.validateStatus() {
 		add("%s", e)
+	}
+	for name, n := range map[string]int{"max_connections": c.Limits.Connections(), "max_per_client": c.Limits.PerClient()} {
+		if n < 0 {
+			add("limits.%s: must be 0 (no limit) or more", name)
+		}
 	}
 	if c.Defaults.RequireTLS13 == nil {
 		t := true
@@ -429,6 +459,16 @@ func (c *Config) finish() error {
 			}
 		default:
 			add("%s (%s): unknown protocol %q", where, l.Name, l.Protocol)
+		}
+		switch l.BackendProxyVersion {
+		case 0:
+			l.BackendProxyVersion = 1
+			if l.Protocol == "ldap" {
+				l.BackendProxyVersion = 2
+			}
+		case 1, 2:
+		default:
+			add("%s (%s): backend_proxy_version must be 1 or 2", where, l.Name)
 		}
 		if l.Listen == "" {
 			add("%s (%s): listen is required", where, l.Name)

@@ -151,7 +151,7 @@ func (s *session) xmppError(w io.Writer, header []byte, withHeader bool, text st
 		if m := reTo.FindSubmatch(header); m != nil {
 			from = fmt.Sprintf(" from='%s'", xmlEscape(string(m[1])))
 		}
-		fmt.Fprintf(w, "<?xml version='1.0'?><stream:stream xmlns='%s' xmlns:stream='http://etherx.jabber.org/streams' version='1.0'%s>", xmlEscape(ns), from)
+		fmt.Fprintf(w, "<?xml version='1.0'?><stream:stream xmlns='%s' xmlns:stream='http://etherx.jabber.org/streams' version='1.0' id='%s'%s>", xmlEscape(ns), s.id, from) // without an id, Prosody drops the error unread
 	}
 	fmt.Fprintf(w, "<stream:error><policy-violation xmlns='urn:ietf:params:xml:ns:xmpp-streams'/><text xmlns='urn:ietf:params:xml:ns:xmpp-streams'>%s</text></stream:error></stream:stream>", xmlEscape(text))
 }
@@ -214,7 +214,7 @@ func (s *session) serveXMPP() {
 			return
 		}
 		b.Write(el)
-		pipe(s.client, cr, b, br)
+		s.pipe(s.client, cr, b, br)
 		return
 	}
 	if !bytes.Contains(el, []byte("/>")) { // <starttls ...></starttls>
@@ -253,7 +253,7 @@ func (s *session) serveXMPP() {
 		return
 	}
 	tc.Write(xmppStripStartTLS(feats2))
-	pipe(tc, tr, b2, br2)
+	s.pipe(tc, tr, b2, br2)
 }
 
 func attr(re *regexp.Regexp, b []byte) string {

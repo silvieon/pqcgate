@@ -133,15 +133,48 @@ $o = Run-Install
 Start-Sleep 3
 T 'owner fixed: upgrade works again' ((Svc).Status -eq 'Running' -and $o -match 'kept existing') $o
 
-# 4. Uninstall, then purge.
+# 4. Uninstall, then purge. The sign-in entry goes too, unless it belongs to
+# a copy installed somewhere else.
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $run)) { New-Item -Force $run | Out-Null }
+function SignIn { (Get-ItemProperty $run -Name 'PQC Gate' -ErrorAction SilentlyContinue).'PQC Gate' }
+$savedSignIn = SignIn
+Set-ItemProperty $run -Name 'PQC Gate' -Value "`"$prog\pqcgate-ui.exe`" --tray"
 $o = Run-Install -Uninstall
 T 'uninstall: service removed' (-not (Svc)) $o
 T 'uninstall: program folder removed' (-not (Test-Path $prog))
 T 'uninstall: Start menu shortcut removed' (-not (Test-Path $lnk))
 T 'uninstall: removed from machine PATH' (-not (([Environment]::GetEnvironmentVariable('Path','Machine') -split ';') -contains $prog))
+T 'uninstall: sign-in entry removed' (-not (SignIn)) "$(SignIn)"
 T 'uninstall: config kept' (Test-Path $cfg)
+Set-ItemProperty $run -Name 'PQC Gate' -Value 'C:\elsewhere\pqcgate-ui.exe --tray'
 $o = Run-Install -Uninstall -Purge
 T 'purge: ProgramData\pqcgate removed' (-not (Test-Path $data)) $o
+T "uninstall: another copy's sign-in entry kept" ((SignIn) -like 'C:\elsewhere\*')
+if ($savedSignIn) { Set-ItemProperty $run -Name 'PQC Gate' -Value $savedSignIn } else { Remove-ItemProperty $run -Name 'PQC Gate' }
+
+# 5. "Just for me", without the service: at sign-in the app starts the gateway
+# only if it was asked to.
+$one = Join-Path $work 'just-me.yaml'; $c = $Certs.Replace('\', '/')
+@"
+log: {stderr: false}
+status: {listen: '127.0.0.1:8799'}
+listeners:
+  - {name: imaps, protocol: tls, listen: '127.0.0.1:2893', backend: '127.0.0.1:2801', cert: '$c/testcert.pem', key: '$c/testkey.pem'}
+"@ | Set-Content -Encoding ASCII $one
+function Gateway-Up([string[]]$with) {
+  $p = Start-Process -PassThru "$pkg\pqcgate-ui.exe" -ArgumentList (@('-c', "`"$one`"", '--tray') + $with)
+  $up = $false
+  for ($i = 0; $i -lt 20 -and -not $up; $i++) {
+    Start-Sleep 1
+    try { $up = [bool](Invoke-RestMethod http://127.0.0.1:8799/status -TimeoutSec 1).version } catch {}
+  }
+  Get-Process pqcgate, pqcgate-ui -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$pkg\*" } | Stop-Process -Force
+  Start-Sleep 1
+  return $up
+}
+T 'sign-in with --tray: no gateway' (-not (Gateway-Up @()))
+T 'sign-in with --start-gateway: gateway running' (Gateway-Up @('--start-gateway'))
 
 Stop-Process -Id $backend.Id -Force -ErrorAction SilentlyContinue
 if ($saved) {

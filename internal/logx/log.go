@@ -83,7 +83,7 @@ func Severity(event string, fields map[string]any) string {
 			return LevelWarn
 		}
 		return LevelInfo
-	case "tls_handshake_failed", "reload_needs_restart":
+	case "tls_handshake_failed", "reload_needs_restart", "connection_limit":
 		return LevelWarn
 	case "backend_unreachable", "reload_failed", "session_panic", "audit_error", "status_error":
 		return LevelError

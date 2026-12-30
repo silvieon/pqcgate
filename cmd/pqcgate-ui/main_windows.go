@@ -19,6 +19,7 @@ var version = "dev"
 type options struct {
 	config, status, page string
 	tray, setup          bool
+	startGateway         bool
 }
 
 func main() {
@@ -28,6 +29,7 @@ func main() {
 	fs.StringVar(&o.status, "status", "", "status endpoint, e.g. 127.0.0.1:8787 (default: status.listen from the config)")
 	fs.StringVar(&o.page, "page", "", "open on this page: overview, switches, allowlist, listeners, logging, activity")
 	fs.BoolVar(&o.tray, "tray", false, "start in the notification area without opening the window")
+	fs.BoolVar(&o.startGateway, startGatewayFlag, false, "start the gateway too, unless it is already running or installed as a service")
 	fs.BoolVar(&o.setup, "setup", false, "open the setup assistant")
 	job := fs.String("elevated-job", "", "internal: run an elevated job file")
 	showVersion := fs.Bool("version", false, "print the version")

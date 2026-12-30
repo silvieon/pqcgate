@@ -62,6 +62,19 @@ function Set-MachinePath([bool]$add) {
   if ($new -ne $p) { [Environment]::SetEnvironmentVariable('Path', $new, 'Machine') }
 }
 
+# Each user can have the app start at sign-in. Remove that for the users who
+# are signed in; for others Windows ignores an entry whose program is gone.
+function Remove-SignIn {
+  foreach ($h in Get-ChildItem 'Registry::HKEY_USERS' -ErrorAction SilentlyContinue) {
+    $k = "Registry::$($h.Name)\Software\Microsoft\Windows\CurrentVersion\Run"
+    $v = (Get-ItemProperty $k -Name 'PQC Gate' -ErrorAction SilentlyContinue).'PQC Gate'
+    if ($v -and $v.TrimStart('"').StartsWith($Ui, [StringComparison]::OrdinalIgnoreCase)) {
+      Remove-ItemProperty $k -Name 'PQC Gate'
+      Say 'removed the sign-in entry'
+    }
+  }
+}
+
 if ($Uninstall) {
   if (Get-Service pqcgate -ErrorAction SilentlyContinue) {
     Stop-PqcService
@@ -69,6 +82,7 @@ if ($Uninstall) {
     Say 'removed the pqcgate service'
   }
   Stop-PqcUi
+  Remove-SignIn
   if (Test-Path $Lnk) { Remove-Item -Force $Lnk }
   Set-MachinePath $false
   if (Test-Path $Prefix) { Remove-Item -Recurse -Force $Prefix; Say "removed $Prefix" }

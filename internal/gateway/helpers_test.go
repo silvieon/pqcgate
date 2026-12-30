@@ -186,7 +186,7 @@ type testGW struct {
 	dir string
 }
 
-func startGW(t *testing.T, yaml string) *testGW {
+func startGW(t *testing.T, yaml string, setup ...func(*Gateway)) *testGW {
 	t.Helper()
 	cfg, err := policy.Parse([]byte(yaml))
 	if err != nil {
@@ -194,6 +194,9 @@ func startGW(t *testing.T, yaml string) *testGW {
 	}
 	lb := &logBuf{}
 	g := New(cfg, logx.To(lb))
+	for _, f := range setup {
+		f(g)
+	}
 	if err := g.Start(); err != nil {
 		t.Fatal(err)
 	}

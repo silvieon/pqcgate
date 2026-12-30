@@ -38,9 +38,8 @@ TLS on both sides passes the check; only a client that verifies the server's
 certificate stops that. See [Limitations](#limitations).
 
 > **Status: beta (`v0.2.0-beta.6`).** It has been tested against real Postfix,
-> Dovecot, BIND, Unbound and MIT Kerberos, and the attack bench passes. It has
-> not yet been run against real Prosody, OpenLDAP or strongSwan, and its arm64
-> builds have never been run (see [Testing](#testing)).
+> Dovecot, BIND, Unbound, MIT Kerberos, Prosody, OpenLDAP and strongSwan, and the
+> attack bench passes. Its Windows arm64 build has never been run (see [Testing](#testing)).
 
 It's a single program with no OpenSSL dependency, plus an optional desktop app
 for [Windows](#windows-app-pqcgate-ui) and [Linux](#linux-app-pqcgate-ui).
@@ -276,7 +275,7 @@ Each adapter does three things. It handles the protocol's own STARTTLS step
 extended op `1.3.6.1.4.1.1466.20037`). It runs the TLS handshake itself, so the
 negotiated group is visible. Then it asks the shared core for a decision. The
 real server is only contacted once the session is allowed, and over loopback,
-optionally with a PROXY v1 header so it still sees the client's address. Before
+optionally with a PROXY protocol header so it still sees the client's address. Before
 TLS, the adapters add STARTTLS to the capability list (and `LOGINDISABLED` for
 IMAP when enforcing). After TLS, they remove it from the backend's answers.
 
@@ -416,6 +415,32 @@ Schedules are checked on every new session and every 15 seconds, and each
 change is logged as a `switch_state` event. To preview any moment, run
 `pqcgate status -c pqcgate.yaml -at 2035-01-01`.
 
+## Connection limits
+
+So that a few clients can't use up the gateway, it limits how many
+connections are open at once. These are the defaults:
+
+```yaml
+limits:
+  max_connections: 2000   # all listeners together
+  max_per_client: 500     # per IPv4 address or IPv6 /64
+```
+
+`0` turns a limit off. Changes apply to new connections after a reload.
+Connections from the machine itself count only towards `max_connections`. If
+many users reach the gateway through one address (an office behind NAT, a load
+balancer), raise `max_per_client`.
+
+A connection over a limit is closed, on mail listeners with a temporary error
+first. The log gets a `connection_limit` event, at most one every 10 seconds
+per limit, with the number refused, and `connections` in the
+[status endpoint](#status-endpoint) shows how many are open. For DNS and
+Kerberos over UDP, `max_connections` limits the requests being answered at
+once, and further requests are dropped.
+
+An IMAP or POP3 client also has 3 minutes to send its first real command.
+After that, the real server decides how long it may stay idle.
+
 ## Where the config lives
 
 With no `-c`, `pqcgate` and the desktop apps look in this order and use the first
@@ -495,7 +520,8 @@ asks:
    moves to;
 4. a certificate: yours, or a self-signed one for testing;
 5. how strict to start (report is recommended), and whether to show PQC Gate
-   in the notification area when you sign in (on for a first setup). You get
+   in the notification area when you sign in (on for a first setup). If the
+   gateway is just for you, that starts the gateway too. You get
    [notifications](#notification-area) only while the app is running.
 
 It shows the config before writing it. Then it writes the config and installs
@@ -554,7 +580,7 @@ in Explorer.
 
 | Menu | Items |
 |---|---|
-| **File** | Setup assistant; Open a config file (edit another file); Show the config folder; Save and reload (Ctrl+S); Revert to the saved file; Show in the notification area at sign-in; Notify me about connections without PQC; Exit |
+| **File** | Setup assistant; Open a config file (edit another file); Show the config folder; Save and reload (Ctrl+S); Revert to the saved file; Show in the notification area at sign-in; Start the gateway at sign-in; Notify me about connections without PQC; Exit |
 | **Gateway** | Start, Stop, Restart; Install as a Windows service; Uninstall the Windows service; Open the event log |
 | **Help** | Documentation (this page); About PQC Gate |
 
@@ -563,7 +589,9 @@ Every menu has the usual Alt keys (Alt+F, Alt+G, Alt+H).
 With the system config (`C:\ProgramData\pqcgate`), the Gateway menu controls
 the `pqcgate` service. With a per-user config (`%APPDATA%\pqcgate`), Start
 runs the gateway in your session, without a service, until you stop it or
-exit the app.
+exit the app. To have it start again when you sign in, check **File > Start the
+gateway at sign-in**. If a gateway is already running then, the app leaves it
+alone.
 
 ### Notification area
 
@@ -602,6 +630,7 @@ pqcgate-ui                       # the installed service's config, else the usua
 pqcgate-ui -c D:\pqc\test.yaml --page switches   # pages: overview switches allowlist listeners logging activity
 pqcgate-ui --setup                # open the setup assistant
 pqcgate-ui --tray                 # start in the notification area, no window
+pqcgate-ui --tray --start-gateway # ... and start the gateway, unless one is running or the service is installed
 pqcgate-ui --status 127.0.0.1:8787   # another status endpoint than the config's status.listen
 ```
 
@@ -675,6 +704,19 @@ Windows. Switch, allowlist, schedule, group and certificate changes apply
 straight away. Changed listen addresses need a restart.
 
 ## Windows service
+
+**Windows Firewall:** the installer doesn't open any ports, and Windows blocks
+incoming connections by default. If other machines should reach the gateway,
+allow its ports in an elevated PowerShell, for example:
+
+```powershell
+New-NetFirewallRule -DisplayName 'PQC Gate' -Direction Inbound -Action Allow `
+  -Program "$env:ProgramFiles\pqcgate\pqcgate.exe" -Protocol TCP -LocalPort 25,993
+```
+
+DNS and Kerberos listeners need a second rule with `-Protocol UDP`. The
+firewall doesn't limit how many connections a client opens; the gateway's own
+[limits](#connection-limits) do.
 
 The [Windows app](#windows-app-pqcgate-ui) does everything in this section from
 its Gateway menu and setup assistant. From the command line:
@@ -779,17 +821,18 @@ CI (`.github/workflows/ci.yml`, GitHub Actions) runs on every push. As of
 - **Ubuntu 22.04 and 24.04:** the Go tests, the race detector, the panel's
   unit tests, real Postfix + Dovecot (23/23), and the GTK panel under Xvfb
   (25/25).
+- **Debian 13:** real Prosody 13.0 (client logins, and messages from another
+  Prosody), OpenLDAP 2.6 with `ldapsearch`, and two strongSwan 6.2 with and
+  without ML-KEM (19/19).
 
 Not tested:
-- **Real Prosody, OpenLDAP and strongSwan.** The XMPP, LDAP and IKEv2 adapters
-  were tested against protocol-accurate fakes and real Go TLS clients, not those
-  daemons.
 - **Real PKINIT.** The PKINIT check was tested with crafted AS-REQs carrying
   each key-agreement type, not a smart-card logon against a real KDC.
-- **IKEv2 and WireGuard attacks.** These are audits, not proxies, and testing
-  them needs a real strongSwan/WireGuard pair, so the bench has no attacks for
-  them.
-- arm64 builds were cross-compiled but not run.
+- **IKEv2 and WireGuard attacks.** These are audits, not proxies, so the bench
+  has no attacks for them. The WireGuard audit hasn't been run against a real
+  WireGuard interface.
+- arm64 on Windows: cross-compiled but not run. (The release workflow installs
+  and starts the Linux arm64 packages.)
 - The Linux app's polkit steps (unlocking and saving the system config,
   service control, the "for this computer" setup): they need someone to type
   a password. CI runs the helper itself as root, and the app and its "just
@@ -808,6 +851,11 @@ Not tested:
 - **SMTP:** CHUNKING/BINARYMIME aren't advertised. Outbound handles one
   destination domain per transaction, so set Postfix's recipient limit to 1 as
   in the snippet.
+- **XMPP between servers:** Prosody 13 offers other servers only classical key
+  exchange unless its config says otherwise, even with an OpenSSL that supports
+  ML-KEM. Expect to refuse most servers when you enforce `xmpp` on port 5269.
+- **LDAP clients may not show why they were refused.** OpenLDAP's tools only
+  say "Can't contact LDAP server"; the gateway's log has the reason.
 - **IKEv2 enforce** tears an SA down after it is established. The real fix is
   proposals that require ML-KEM (`deploy/strongswan/swanctl-pqc.conf`); the
   audit catches anything that slips through.
@@ -818,6 +866,10 @@ Not tested:
   RSA/ECDSA. That's fine against harvest-now-decrypt-later, but not against a
   future forger. NIST IR 8547 retires those signatures on the same 2030/2035
   clock.
+
+## Reporting a security problem
+
+Please report it privately: see [SECURITY.md](SECURITY.md).
 
 ## License
 

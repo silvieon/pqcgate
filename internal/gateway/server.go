@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -36,6 +37,8 @@ type Gateway struct {
 	certs     map[string]*tls.Certificate
 	wg        sync.WaitGroup
 	closed    atomic.Bool
+	limits    connLimits
+	timeouts  timeouts
 
 	// Dial is used for backend and outbound connections (tests may replace it).
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
@@ -48,7 +51,7 @@ type listener struct {
 }
 
 func New(cfg *policy.Config, log *logx.Logger) *Gateway {
-	g := &Gateway{Log: log, Resolver: NewResolver(), certs: map[string]*tls.Certificate{}}
+	g := &Gateway{Log: log, Resolver: NewResolver(), certs: map[string]*tls.Certificate{}, timeouts: defaultTimeouts()}
 	d := &net.Dialer{Timeout: 30 * time.Second}
 	g.Dial = d.DialContext
 	g.cfg.Store(cfg)
@@ -174,18 +177,22 @@ func (g *Gateway) acceptLoop(rl *listener) {
 			time.Sleep(50 * time.Millisecond)
 			continue
 		}
-		go g.handle(rl.name, c)
+		cfg := g.Config()
+		release, limit := g.limits.admit(cfg.Limits, c.RemoteAddr())
+		if limit != "" {
+			g.refuseOverLimit(cfg, rl.name, limit, c)
+			continue
+		}
+		go func() {
+			defer release()
+			g.handle(rl.name, c)
+		}()
 	}
 }
 
 func (g *Gateway) handle(name string, c net.Conn) {
 	cfg := g.Config()
-	var spec *policy.Listener
-	for i := range cfg.Listeners {
-		if cfg.Listeners[i].Name == name {
-			spec = &cfg.Listeners[i]
-		}
-	}
+	spec := listenerSpec(cfg, name)
 	if spec == nil {
 		c.Close()
 		return
@@ -233,15 +240,15 @@ func (g *Gateway) udpLoop(rl *listener, proto string) {
 			}
 			continue
 		}
+		if lim := g.Config().Limits; !g.limits.admitUDP(lim) {
+			g.logLimit(rl.name, "udp", limitTotal, lim.Connections(), addr)
+			continue
+		}
 		pkt := append([]byte(nil), buf[:n]...)
 		go func() {
+			defer g.limits.releaseUDP()
 			cfg := g.Config()
-			var spec *policy.Listener
-			for i := range cfg.Listeners {
-				if cfg.Listeners[i].Name == rl.name {
-					spec = &cfg.Listeners[i]
-				}
-			}
+			spec := listenerSpec(cfg, rl.name)
 			if spec == nil {
 				return
 			}
@@ -312,6 +319,9 @@ type session struct {
 func (s *session) close() {
 	if s.backend != nil {
 		s.backend.Close()
+	}
+	if s.dec != nil && !s.dec.Allow() {
+		linger(s.client, s.gw.timeouts.refusedLinger)
 	}
 	s.client.Close()
 }
@@ -405,7 +415,11 @@ func (s *session) dialBackend() (net.Conn, error) {
 		return nil, err
 	}
 	if s.l.BackendProxyProtocol {
-		if _, err := io.WriteString(b, proxyV1(s.client, b)); err != nil {
+		h := []byte(proxyV1(s.client, b))
+		if s.l.BackendProxyVersion == 2 {
+			h = proxyV2(s.client)
+		}
+		if _, err := b.Write(h); err != nil {
 			b.Close()
 			return nil, err
 		}
@@ -434,9 +448,31 @@ func proxyV1(client, backend net.Conn) string {
 	return fmt.Sprintf("PROXY %s %s %s %d %d\r\n", fam, sip, dip, src.Port, dst.Port)
 }
 
+// proxyV2 is the binary PROXY header for a TCP client.
+func proxyV2(client net.Conn) []byte {
+	h := []byte("\r\n\r\n\x00\r\nQUIT\n")
+	src, ok1 := client.RemoteAddr().(*net.TCPAddr)
+	dst, ok2 := client.LocalAddr().(*net.TCPAddr)
+	if !ok1 || !ok2 {
+		return append(h, 0x20, 0, 0, 0) // LOCAL: no addresses
+	}
+	fam, sip, dip := byte(0x11), src.IP.To4(), dst.IP.To4() // TCP over IPv4
+	if sip == nil || dip == nil {
+		fam, sip, dip = 0x21, src.IP.To16(), dst.IP.To16() // TCP over IPv6
+	}
+	h = append(h, 0x21, fam) // version 2, PROXY
+	h = binary.BigEndian.AppendUint16(h, uint16(2*len(sip)+4))
+	h = append(append(h, sip...), dip...)
+	h = binary.BigEndian.AppendUint16(h, uint16(src.Port))
+	return binary.BigEndian.AppendUint16(h, uint16(dst.Port))
+}
+
 // pipe copies both ways until either side closes. Any bytes already
-// buffered from the client are written to the backend first.
-func pipe(client net.Conn, clientBuf *bufio.Reader, backend net.Conn, backendBuf *bufio.Reader) {
+// buffered from the client are written to the backend first. From here on the
+// backend decides how long an idle client may stay; once the backend is gone,
+// the client can't keep the session open.
+func (s *session) pipe(client net.Conn, clientBuf *bufio.Reader, backend net.Conn, backendBuf *bufio.Reader) {
+	_ = client.SetReadDeadline(time.Time{}) // left over from waiting for the first command
 	done := make(chan struct{}, 2)
 	go func() {
 		var src io.Reader = client
@@ -452,8 +488,9 @@ func pipe(client net.Conn, clientBuf *bufio.Reader, backend net.Conn, backendBuf
 		if backendBuf != nil {
 			src = backendBuf
 		}
-		_, _ = io.Copy(client, src)
+		_, _ = io.Copy(stallWriter{client, s.gw.timeouts.stalledWrite}, src)
 		closeWrite(client)
+		_ = client.SetReadDeadline(time.Now().Add(s.gw.timeouts.afterBackendGone))
 		done <- struct{}{}
 	}()
 	<-done
@@ -501,29 +538,42 @@ func writeLine(w io.Writer, line string) error {
 }
 
 // listenPair opens the TCP listener and, for UDP protocols, a UDP socket on
-// the same port. With port 0 the kernel picks the TCP port, which may be
-// unavailable for UDP (on Windows, reserved port ranges differ per
-// protocol), so that case retries with a fresh port.
+// the same port. With port 0 the system picks a port that is free for one
+// protocol but may not be for the other. Windows reserves whole ranges per
+// protocol and hands out ports in order, so retrying the same way can stay
+// inside such a range: let TCP and UDP take turns at picking.
 func listenPair(addr string, udp bool) (net.Listener, net.PacketConn, error) {
+	if !udp {
+		ln, err := net.Listen("tcp", addr)
+		return ln, nil, err
+	}
 	_, port, _ := net.SplitHostPort(addr)
 	tries := 1
-	if port == "0" && udp {
+	if port == "0" {
 		tries = 20
 	}
 	var err error
 	for i := 0; i < tries; i++ {
 		var ln net.Listener
-		if ln, err = net.Listen("tcp", addr); err != nil {
-			return nil, nil, err
-		}
-		if !udp {
-			return ln, nil, nil
-		}
 		var pc net.PacketConn
-		if pc, err = net.ListenPacket("udp", ln.Addr().String()); err == nil {
+		if i%2 == 0 {
+			if ln, err = net.Listen("tcp", addr); err != nil {
+				return nil, nil, err
+			}
+			if pc, err = net.ListenPacket("udp", ln.Addr().String()); err == nil {
+				return ln, pc, nil
+			}
+			err = fmt.Errorf("udp: %w", err)
+			ln.Close()
+			continue
+		}
+		if pc, err = net.ListenPacket("udp", addr); err != nil {
+			return nil, nil, fmt.Errorf("udp: %w", err)
+		}
+		if ln, err = net.Listen("tcp", pc.LocalAddr().String()); err == nil {
 			return ln, pc, nil
 		}
-		ln.Close()
+		pc.Close()
 	}
-	return nil, nil, fmt.Errorf("udp: %w", err)
+	return nil, nil, err
 }
