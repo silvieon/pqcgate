@@ -24,6 +24,12 @@ type setupAnswers struct {
 	tray       bool // start this app in the notification area at sign-in
 }
 
+// signIn: a service starts with Windows, but a gateway that is just for this
+// user has to be started when they sign in.
+func (s setupAnswers) signIn() signIn {
+	return signIn{tray: s.tray, gateway: s.tray && s.service && !s.system}
+}
+
 func userDataDir() string { return filepath.Join(os.Getenv("APPDATA"), "pqcgate") }
 
 func (a *app) runSetup() {
@@ -69,7 +75,7 @@ func (a *app) runSetup() {
 		a.path = dest
 		a.load()
 		a.ok("Wrote " + dest + ".")
-		a.applyAutostart(ans.tray)
+		a.applySignIn(ans.signIn())
 		if ans.service {
 			a.startChild()
 		}
@@ -112,7 +118,7 @@ func (a *app) runSetup() {
 				} else {
 					a.ok("Wrote " + dest + ". Start the gateway from the Gateway menu.")
 				}
-				a.applyAutostart(ans.tray)
+				a.applySignIn(ans.signIn())
 			}
 			a.kick()
 		})
@@ -211,9 +217,11 @@ func (a *app) setupDialog() (setupAnswers, bool) {
 			b.WriteString("  - start the gateway for this session\r\n")
 		}
 		switch {
+		case ans.signIn().gateway:
+			b.WriteString("  - start the gateway, and show PQC Gate in the notification area, when you sign in\r\n")
 		case ans.tray:
 			b.WriteString("  - show PQC Gate in the notification area when you sign in\r\n")
-		case autostartEnabled():
+		case currentSignIn().tray:
 			b.WriteString("  - stop showing PQC Gate in the notification area when you sign in\r\n")
 		}
 		if ans.system {
@@ -286,6 +294,7 @@ func (a *app) setupDialog() (setupAnswers, bool) {
 			}
 		}
 	}
+	const trayText = "Show PQC Gate in the notification area when I sign in"
 	dim := func(t string) Widget { return Label{Text: t, TextColor: colDim} }
 
 	err := Dialog{
@@ -298,8 +307,14 @@ func (a *app) setupDialog() (setupAnswers, bool) {
 				Label{Text: "This assistant writes a first configuration with one listener. You can add more later."},
 				VSpacer{Size: 8},
 				RadioButtonGroup{Buttons: []RadioButton{
-					{AssignTo: &rbSystem, Text: "For this computer: run as a Windows service (needs administrator approval)", OnClicked: func() { doService.SetText("Install and start the Windows service") }},
-					{AssignTo: &rbUser, Text: "Just for me: no service, runs while I'm signed in (good for trying it out)", OnClicked: func() { doService.SetText("Start the gateway when setup finishes") }},
+					{AssignTo: &rbSystem, Text: "For this computer: run as a Windows service (needs administrator approval)", OnClicked: func() {
+						doService.SetText("Install and start the Windows service")
+						doTray.SetText(trayText)
+					}},
+					{AssignTo: &rbUser, Text: "Just for me: no service, runs while I'm signed in (good for trying it out)", OnClicked: func() {
+						doService.SetText("Start the gateway when setup finishes")
+						doTray.SetText("Start PQC Gate, and the gateway if checked above, when I sign in")
+					}},
 				}},
 				dim("Computer: " + confpath.System() + "\r\nJust for me: " + filepath.Join(userDataDir(), "pqcgate.yaml")),
 				VSpacer{},
@@ -339,7 +354,7 @@ func (a *app) setupDialog() (setupAnswers, bool) {
 				VSpacer{Size: 8},
 				CheckBox{AssignTo: &doService, Text: "Install and start the Windows service", Checked: true},
 				// On for a first setup; later runs keep what the user chose.
-				CheckBox{AssignTo: &doTray, Text: "Show PQC Gate in the notification area when I sign in", Checked: autostartEnabled() || !fileExists(a.path)},
+				CheckBox{AssignTo: &doTray, Text: trayText, Checked: currentSignIn().tray || !fileExists(a.path)},
 				dim("Notifications about connections without PQC appear only while PQC Gate is running."),
 				VSpacer{},
 			}},

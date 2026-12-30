@@ -203,23 +203,44 @@ func listenForActivation(show func()) {
 const runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
 const runValue = "PQC Gate"
 
-func autostartEnabled() bool {
-	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
-	if err != nil {
-		return false
+// signIn is what happens when the user signs in. The gateway belongs to the
+// app then, so it can't start without the tray icon.
+type signIn struct{ tray, gateway bool }
+
+const startGatewayFlag = "start-gateway"
+
+func (s signIn) command(exe string) string {
+	c := windows.EscapeArg(exe) + " --tray"
+	if s.gateway {
+		c += " --" + startGatewayFlag
 	}
-	defer k.Close()
-	_, _, err = k.GetStringValue(runValue)
-	return err == nil
+	return c
 }
 
-func setAutostart(on bool) error {
+func parseSignIn(command string) signIn {
+	return signIn{tray: true, gateway: strings.HasSuffix(command, " --"+startGatewayFlag)}
+}
+
+func currentSignIn() signIn {
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	if err != nil {
+		return signIn{}
+	}
+	defer k.Close()
+	c, _, err := k.GetStringValue(runValue)
+	if err != nil {
+		return signIn{}
+	}
+	return parseSignIn(c)
+}
+
+func setSignIn(s signIn) error {
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
 	if err != nil {
 		return err
 	}
 	defer k.Close()
-	if !on {
+	if !s.tray && !s.gateway {
 		if err := k.DeleteValue(runValue); err != nil && !errors.Is(err, registry.ErrNotExist) {
 			return err
 		}
@@ -229,7 +250,7 @@ func setAutostart(on bool) error {
 	if err != nil {
 		return err
 	}
-	return k.SetStringValue(runValue, windows.EscapeArg(exe)+" --tray")
+	return k.SetStringValue(runValue, s.command(exe))
 }
 
 // setVisible shows or hides a widget even while its window is hidden.

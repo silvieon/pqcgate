@@ -139,6 +139,14 @@ print(json.dumps({
     "architecture": {"64bit": arch("amd64", a64), "arm64": arch("arm64", arm)},
     "bin": ["pqcgate.exe", "pqcgate-ui.exe"],
     "shortcuts": [["pqcgate-ui.exe", "PQC Gate"]],
+    # Scoop also runs this on an update, where the entry has to stay.
+    "pre_uninstall": [
+        "if ($cmd -eq 'uninstall') {",
+        "  $run = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "  $v = (Get-ItemProperty $run -Name 'PQC Gate' -ErrorAction SilentlyContinue).'PQC Gate'",
+        "  if ($v -like '*\\apps\\pqcgate\\*') { Remove-ItemProperty $run -Name 'PQC Gate' }",
+        "}",
+    ],
     "notes": [
         "Open PQC Gate from the Start menu: its setup assistant writes a config and installs the service.",
         "Or from an elevated shell:",

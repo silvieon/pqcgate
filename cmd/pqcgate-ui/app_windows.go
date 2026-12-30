@@ -42,6 +42,8 @@ type app struct {
 	recent    []uicore.Decision
 	svc       serviceInfo
 	child     *exec.Cmd // a gateway run for this session (no service)
+	// startIn: status checks left before --start-gateway starts one; 0: not waiting.
+	startIn int
 
 	mw    *walk.MainWindow
 	tray  *walk.NotifyIcon
@@ -58,6 +60,7 @@ type app struct {
 	actRestart            *walk.Action
 	actInstall, actUninst *walk.Action
 	actAutostart          *walk.Action
+	actGatewayAtSignIn    *walk.Action
 	actNotify             *walk.Action
 	trayStart, trayStop   *walk.Action
 
@@ -72,6 +75,9 @@ type app struct {
 func newApp(o options) *app {
 	a := &app{opts: o, pollNow: make(chan struct{}, 1), sw: map[string]*switchRow{}, al: map[string]*allowWidgets{}, icons: map[string]*walk.Icon{}}
 	a.svc = queryService()
+	if o.startGateway {
+		a.startIn = signInChecks
+	}
 	switch {
 	case o.config != "":
 		a.path, _ = filepath.Abs(o.config)
@@ -173,7 +179,8 @@ func (a *app) build() error {
 				Action{Text: "&Save and reload", Shortcut: Shortcut{Modifiers: walk.ModControl, Key: walk.KeyS}, OnTriggered: a.save},
 				Action{Text: "&Revert to the saved file", OnTriggered: a.revert},
 				Separator{},
-				Action{AssignTo: &a.actAutostart, Text: "Show in the notification area at &sign-in", Checkable: true, Checked: autostartEnabled(), OnTriggered: a.toggleAutostart},
+				Action{AssignTo: &a.actAutostart, Text: "Show in the notification area at &sign-in", Checkable: true, Checked: currentSignIn().tray, OnTriggered: a.toggleAutostart},
+				Action{AssignTo: &a.actGatewayAtSignIn, Text: "Start the &gateway at sign-in", Checkable: true, Checked: currentSignIn().gateway, OnTriggered: a.toggleGatewayAtSignIn},
 				Action{AssignTo: &a.actNotify, Text: "&Notify me about connections without PQC", Checkable: true, Checked: notifyEnabled(), OnTriggered: a.toggleNotify},
 				Separator{},
 				Action{Text: "E&xit", OnTriggered: a.exit},
@@ -541,15 +548,50 @@ func (a *app) exit() {
 	walk.App().Exit(0)
 }
 
-func (a *app) toggleAutostart() { a.applyAutostart(a.actAutostart.Checked()) }
+func (a *app) toggleAutostart() {
+	s := currentSignIn()
+	s.tray = a.actAutostart.Checked()
+	if !s.tray {
+		s.gateway = false
+	}
+	a.applySignIn(s)
+}
 
-// applyAutostart sets whether the app starts at sign-in, and makes the menu
-// item show the result.
-func (a *app) applyAutostart(on bool) {
-	if err := setAutostart(on); err != nil {
+func (a *app) toggleGatewayAtSignIn() {
+	s := currentSignIn()
+	s.gateway = a.actGatewayAtSignIn.Checked()
+	if s.gateway {
+		s.tray = true
+		if def := confpath.Default(); !samePath(a.path, def) {
+			a.info("At sign-in the gateway uses " + def + ", not the config open here.")
+		}
+	}
+	a.applySignIn(s)
+}
+
+// applySignIn sets what starts at sign-in, and makes the menu items show the
+// result.
+func (a *app) applySignIn(s signIn) {
+	if err := setSignIn(s); err != nil {
 		a.errorBox("Sign-in", err)
 	}
-	a.actAutostart.SetChecked(autostartEnabled())
+	s = currentSignIn()
+	a.actAutostart.SetChecked(s.tray)
+	a.actGatewayAtSignIn.SetChecked(s.gateway)
+}
+
+// signInChecks is how many status checks (2 s apart) --start-gateway waits
+// for a gateway that something else is starting, such as a Startup shortcut:
+// two would fight over the same ports.
+const signInChecks = 5
+
+// signInStep counts down to starting the gateway. It returns the checks left
+// and whether to start it now.
+func signInStep(left int, reachable, service bool) (int, bool) {
+	if left == 0 || reachable || service {
+		return 0, false
+	}
+	return left - 1, left == 1
 }
 
 func (a *app) openLog() {
@@ -622,6 +664,15 @@ func (a *app) applyStatus(svc serviceInfo, st *uicore.Status, rec []uicore.Decis
 		a.child = nil
 	}
 
+	var startNow bool
+	if a.startIn, startNow = signInStep(a.startIn, st != nil || a.child != nil, svc.Installed); startNow {
+		if samePath(a.path, confpath.System()) {
+			a.fail("The gateway wasn't started: " + a.path + " is for the Windows service, which isn't installed.")
+		} else {
+			a.startChild()
+		}
+	}
+
 	gw := "Gateway: not reachable"
 	switch {
 	case st != nil:
@@ -651,6 +702,7 @@ func (a *app) applyStatus(svc serviceInfo, st *uicore.Status, rec []uicore.Decis
 	a.actStop.SetEnabled(running)
 	a.actRestart.SetEnabled(running)
 	a.actInstall.SetEnabled(!svc.Installed)
+	a.actGatewayAtSignIn.SetEnabled(!svc.Installed || a.actGatewayAtSignIn.Checked())
 	a.actUninst.SetEnabled(svc.Installed)
 	a.trayStart.SetEnabled(!running)
 	a.trayStop.SetEnabled(running)
@@ -693,13 +745,12 @@ func (a *app) start() {
 	case a.svc.Installed:
 		a.serviceJob("Start the service", job{Service: []string{"start"}})
 	case samePath(a.path, confpath.System()):
-		switch walk.MsgBox(a.mw, "Start the gateway",
-			"The gateway isn't installed as a Windows service yet.\n\nYes: install the service (it starts with Windows) and start it.\nNo: run it only until you sign out or stop it here.",
-			walk.MsgBoxYesNoCancel|walk.MsgBoxIconQuestion) {
-		case walk.DlgCmdYes:
+		// Only administrators can write the log and read the keys that go
+		// with this config, so there is no "just for this session" here.
+		if walk.MsgBox(a.mw, "Start the gateway",
+			"The gateway isn't installed as a Windows service yet.\n\nInstall the service (it starts with Windows) and start it?\n\nTo run a gateway without administrator approval, use File > Setup assistant and choose \"Just for me\".",
+			walk.MsgBoxOKCancel|walk.MsgBoxIconQuestion) == walk.DlgCmdOK {
 			a.serviceJob("Install and start the service", job{Service: []string{"install", "start"}})
-		case walk.DlgCmdNo:
-			a.startChild()
 		}
 	default:
 		a.startChild()
