@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+### Gateway
+
+- **New connection limits,** so that a few clients can't use up the gateway:
+  2000 connections in total and 500 per client address. If many of your users
+  share one address, check `max_per_client` before you upgrade. See
+  "Connection limits" in the README.
+- **Clients can no longer hold a connection without using it.** An IMAP or
+  POP3 client has 3 minutes to send its first real command (it was 30 and 10).
+  A client that stays after the real server has hung up is dropped after 30
+  seconds, and one that stops reading after 10 minutes.
+- **Refused clients can read why.** A client that was still sending when it was
+  refused got a connection reset instead of the reason, at least on Windows.
+- **Long IMAP and POP3 sessions without TLS are no longer cut off.** In report
+  mode they ended after 30 (IMAP) or 10 (POP3) minutes, even while in use.
+
+### Windows
+
+- **"Just for me" setups can start the gateway at sign-in.** Until now only the
+  notification-area icon came back, not the gateway. The setup assistant now
+  does both. For an existing setup, check **File > Start the gateway at
+  sign-in**.
+- **Uninstalling removes the sign-in entry** (`install.ps1` and Scoop).
+- **The app no longer offers to run the system config without the service.**
+  That needed administrator rights, so it failed.
+- The README explains the firewall rule that other machines need to reach the
+  gateway.
+
+## Unreleased
+
 ### Security
 
 - **Built with Go 1.26.12.** Releases up to 0.2.0-beta.5 used Go 1.26.4, whose

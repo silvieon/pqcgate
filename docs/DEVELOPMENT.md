@@ -20,7 +20,7 @@ internal/policy/    config schema + validation, switches/modes, global-raise rul
                     allowlist, schedules, Evaluate/EvaluateCustom; logcfg.go = log/status config
 internal/gateway/   listeners + adapters: smtp.go smtpout.go mailaccess.go (imap/pop3/xmpp)
                     ldap.go dns.go kerberos.go; server.go (TCP+UDP loops, logDecision);
-                    status.go (HTTP status endpoint)
+                    status.go (HTTP status endpoint); limits.go (connection limits, timeouts)
 internal/logx/      JSON-lines logger with reduction: level, batch->decision_summary,
                     sample, token-bucket rate limit, off; counters + recent ring
 internal/krb/       minimal Kerberos ASN.1 (AS-REQ/TGS-REQ parse, PKINIT detection, KRB-ERROR)
