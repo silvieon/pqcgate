@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.7 (2026-12-30)
 
 ### Gateway
 
@@ -43,7 +43,13 @@ These came up in the first tests against the real servers.
 - **The app no longer offers to run the system config without the service.**
   That needed administrator rights, so it failed.
 - The README explains the firewall rule that other machines need to reach the
-  gateway.
+  gateway, and why Windows may warn about the programs: they aren't code-signed.
+
+### Planned for 1.0
+
+- The README now says what will stay the same in every 1.x release: commands,
+  log events and their fields, and configs that work in 1.0. If one of those
+  needs to change for you, say so before 1.0.
 
 ## 0.2.0-beta.6 (2026-12-30)
 
