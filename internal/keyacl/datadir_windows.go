@@ -35,19 +35,7 @@ func PrepareDataDir(dir string) error {
 }
 
 func prepareDataDir(dir string, trusted []*windows.SID) error {
-	sd, err := windows.SecurityDescriptorFromString(dataDirSDDL)
-	if err != nil {
-		return err
-	}
-	p, err := windows.UTF16PtrFromString(dir)
-	if err != nil {
-		return err
-	}
-	sa := &windows.SecurityAttributes{SecurityDescriptor: sd}
-	sa.Length = uint32(unsafe.Sizeof(*sa))
-	// Created with its final owner and permissions in one step, so nobody can
-	// get in between.
-	err = windows.CreateDirectory(p, sa)
+	err := createDir(dir, dataDirSDDL)
 	if err == nil {
 		return nil
 	}
@@ -65,6 +53,33 @@ func prepareDataDir(dir string, trusted []*windows.SID) error {
 		return fmt.Errorf("icacls: %v: %s", err, out)
 	}
 	return checkTree(dir, trusted)
+}
+
+// createDir creates dir with its final owner and permissions in one step, so
+// nobody can get in between.
+func createDir(dir, sddl string) error {
+	sd, err := windows.SecurityDescriptorFromString(sddl)
+	if err != nil {
+		return err
+	}
+	p, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return err
+	}
+	sa := &windows.SecurityAttributes{SecurityDescriptor: sd}
+	sa.Length = uint32(unsafe.Sizeof(*sa))
+	if err := windows.CreateDirectory(p, sa); err != nil {
+		return err
+	}
+	// Set the same permissions again: only this call turns on automatic
+	// inheritance. Without it, what's created inside gets copies of its own,
+	// and removing inherited access (as install.ps1 does for tls) does nothing.
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	return windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT,
+		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil)
 }
 
 // CheckDataDir reports, without changing anything, whether someone who isn't

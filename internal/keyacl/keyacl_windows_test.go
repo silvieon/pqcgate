@@ -117,6 +117,7 @@ func TestStrip(t *testing.T) {
 		{"a named account and a deny stay", "D:(D;;FR;;;BU)(A;;FR;;;S-1-5-20)(A;;FR;;;BU)(A;;FA;;;SY)(A;;FA;;;BA)",
 			"D:P(D;;FR;;;BU)(A;;FR;;;S-1-5-20)(A;;FA;;;SY)(A;;FA;;;BA)", true},
 		{"already private", "D:PAI(A;;FA;;;SY)(A;;FA;;;BA)", "D:P(A;;FA;;;SY)(A;;FA;;;BA)", false},
+		{"owner and group first", "O:BAG:RDD:(A;ID;0x1200a9;;;BU)(A;ID;FA;;;SY)(A;ID;FA;;;BA)", "D:P(A;;FA;;;SY)(A;;FA;;;BA)", true},
 		{"null DACL", "D:NO_ACCESS_CONTROL", "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", true},
 	} {
 		got, changed, err := strip(c.in)

@@ -57,6 +57,34 @@ func TestExistingFolder(t *testing.T) {
 	}
 }
 
+// What's made in a new folder must inherit its permissions, not get copies of
+// its own: install.ps1 closes tls\ by removing the inherited ones. Without
+// the auto-inherited mark (AI), icacls on Windows Server 2022 and 2025 leaves
+// Users' access on tls\; on Windows 10 it doesn't, so check the mark too.
+func TestNewFolderInheritance(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "pqcgate")
+	if err := createDir(dir, "D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)(A;OICI;FA;;;"+me(t)+")"); err != nil {
+		t.Fatal(err)
+	}
+	if d := getDACL(t, dir); !strings.HasPrefix(d, "D:PAI(") {
+		t.Errorf("the new folder doesn't pass its permissions on: %s", d)
+	}
+	sub := filepath.Join(dir, "tls")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if d := getDACL(t, sub); !strings.Contains(d, ";;;BU)") {
+		t.Fatalf("the test needs a tls folder Users can read, got %s", d)
+	}
+	if out, err := exec.Command("icacls", sub, "/inheritance:r", "/grant:r", "*"+me(t)+":(OI)(CI)F",
+		"*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F").CombinedOutput(); err != nil {
+		t.Fatalf("icacls: %v: %s", err, out)
+	}
+	if d := getDACL(t, sub); strings.Contains(d, ";;;BU)") {
+		t.Errorf("Users can still read tls: %s", d)
+	}
+}
+
 func TestLinkedFolder(t *testing.T) {
 	target, link := dataDir(t), filepath.Join(t.TempDir(), "pqcgate")
 	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {

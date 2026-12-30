@@ -122,6 +122,7 @@ $acct = (Get-CimInstance Win32_Service -Filter "Name='pqcgate'").StartName
 if (-not $acct -or $acct -eq 'LocalSystem' -or -not (Test-Path $Tls)) {
   New-Item -ItemType Directory -Force $Tls | Out-Null
   icacls $Tls /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
+  icacls $Tls /remove:g '*S-1-5-32-545' | Out-Null   # access granted on the folder itself, not inherited
 } else {
   Say "WARNING: the service runs as $acct, so $Tls was left as it is; check that ordinary users can't read the private key in it"
 }
