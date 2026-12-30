@@ -42,6 +42,15 @@ if (Test-Path $data) {
 
 $backend = Start-Process -PassThru -WindowStyle Hidden $Pqctest -ArgumentList 'mx','-listen','127.0.0.1:2801','-groups','none','-out',(Join-Path $env:TEMP 'pqc-backend.log')
 
+# 0. The folder was made by an ordinary user before the first install.
+New-Item -ItemType Directory -Force $data | Out-Null
+Set-Content -Encoding ASCII $cfg 'planted: true'
+icacls $data /setowner '*S-1-5-32-545' /T | Out-Null
+$o = Run-Install
+T "someone else's folder: install.ps1 refuses and says why" ($o -match 'belongs to' -and $o -match 'nothing was installed') $o
+T "someone else's folder: nothing installed, folder untouched" (-not (Svc) -and -not (Test-Path "$prog\pqcgate.exe") -and (Get-Content -Raw $cfg) -match 'planted')
+Remove-Item -Recurse -Force $data
+
 # 1. Fresh install with the example config: registered, Manual, stopped.
 $o = Run-Install
 T 'install.ps1 (example config)' ((Test-Path "$prog\pqcgate.exe") -and (Test-Path $cfg)) $o
@@ -111,6 +120,18 @@ T 'upgrade: key now closed to ordinary users' ((Others $tls).Count -eq 0 -and (O
 T 'upgrade: config still readable by Users' ((Others $cfg) -contains 'S-1-5-32-545')
 T 'upgrade: edited config kept' ((Get-Content -Raw $cfg).Contains('# local edit'))
 T 'upgrade: still passes PQC mail' (Mail pqc 250)
+
+# A file in the folder belongs to an ordinary user: the upgrade stops before
+# it touches the running service, and the service warns when it starts.
+icacls $cfg /setowner '*S-1-5-32-545' | Out-Null
+$o = Run-Install
+T "someone else's config: upgrade refused, service still running" ($o -match 'belongs to' -and (Svc).Status -eq 'Running') $o
+Restart-Service pqcgate; Start-Sleep 3
+T "someone else's config: service warns in the log" ((Svc).Status -eq 'Running' -and (Get-Content -Raw "$data\events.jsonl") -match '"event":"data_folder_not_trusted"')
+icacls $cfg /setowner '*S-1-5-32-544' | Out-Null
+$o = Run-Install
+Start-Sleep 3
+T 'owner fixed: upgrade works again' ((Svc).Status -eq 'Running' -and $o -match 'kept existing') $o
 
 # 4. Uninstall, then purge.
 $o = Run-Install -Uninstall

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"golang.org/x/sys/windows/svc"
@@ -71,6 +72,19 @@ func protectKeys(cfg *policy.Config, log *logx.Logger) {
 	}
 }
 
+// warnDataDir logs when an ordinary user could change the service's files, as
+// on an install from before PrepareDataDir. It only warns: refusing to start
+// would take down a gateway whose folder an administrator made by hand.
+func warnDataDir(config string, log *logx.Logger) {
+	dir := filepath.Dir(confpath.System())
+	if _, in := keyacl.Within(dir, config); !inService || !in {
+		return
+	}
+	if err := keyacl.CheckDataDir(dir); err != nil {
+		log.Event("data_folder_not_trusted", map[string]any{"folder": dir, "error": err.Error()})
+	}
+}
+
 // inService is set while the Service Control Manager runs us.
 var inService bool
 
@@ -120,6 +134,10 @@ func cmdService(args []string) error {
 	if len(args) < 1 {
 		return fmt.Errorf("service install|uninstall|start|stop [-c config]")
 	}
+	// Used by install.ps1 before it changes anything.
+	if args[0] == "prepare-folder" {
+		return keyacl.PrepareDataDir(filepath.Dir(confpath.System()))
+	}
 	fs := flag.NewFlagSet("service", flag.ExitOnError)
 	path := fs.String("c", defaultConfigPath(), "config file")
 	fs.Parse(args[1:])
@@ -135,6 +153,11 @@ func cmdService(args []string) error {
 			return err
 		}
 		abs, _ := filepath.Abs(*path)
+		if dir := filepath.Dir(confpath.System()); strings.EqualFold(filepath.Dir(abs), dir) {
+			if err := keyacl.PrepareDataDir(dir); err != nil {
+				return err
+			}
+		}
 		s, err := m.CreateService(serviceName, exe, mgr.Config{
 			DisplayName: "PQC Gate",
 			Description: "Refuses sessions that are not on a post-quantum-secured channel",

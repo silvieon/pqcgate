@@ -83,6 +83,13 @@ if ($Uninstall) {
 $src = Join-Path $PSScriptRoot 'pqcgate.exe'
 if (-not (Test-Path $src)) { throw "install.ps1: $src not found; run this from the extracted release zip" }
 
+# The service runs as LocalSystem and its config decides what it listens on,
+# so only Administrators and SYSTEM may change files under ProgramData\pqcgate.
+# Any user can create that folder before the first install, so this stops,
+# before anything is changed, if it or a file in it isn't an administrator's.
+& $src service prepare-folder
+if ($LASTEXITCODE -ne 0) { throw "install.ps1: $Data can't be used (see above); nothing was installed or changed" }
+
 # Upgrade: the running service locks pqcgate.exe.
 $svc = Get-Service pqcgate -ErrorAction SilentlyContinue
 $wasRunning = $svc -and $svc.Status -eq 'Running'
@@ -106,10 +113,6 @@ foreach ($f in 'README.md', 'LICENSE', 'CHANGELOG.md') {
 Say "installed $Exe ($(& $Exe version))"
 Set-MachinePath $true
 
-# The service runs as LocalSystem and its config decides what it listens on,
-# so only Administrators and SYSTEM may change files under ProgramData\pqcgate.
-New-Item -ItemType Directory -Force $Data | Out-Null
-icacls $Data /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
 # Users may read the config and the log (the desktop app shows both), but not
 # private keys: tls\ is for those, and only Administrators and SYSTEM can open
 # it. If someone set the service to another account, that account reads its key
