@@ -1,12 +1,18 @@
--- Prosody behind pqcgate: listen on loopback, trust the gateway's TLS.
+-- Prosody behind pqcgate: listen on loopback only. The gateway does TLS with
+-- the clients and other servers, and enforces it.
 c2s_ports = { 15222 }
 s2s_ports = { 15269 }
+c2s_direct_tls_ports = {}
+s2s_direct_tls_ports = {}
 interfaces = { "127.0.0.1" }
--- Treat loopback (the gateway) as an encrypted channel so Prosody does not
--- demand STARTTLS again on the inner hop.
-secure_interfaces = { "127.0.0.1" }
-c2s_require_encryption = true
-s2s_require_encryption = true
--- Note: s2s certificate authentication (s2s_secure_auth) cannot see the
--- remote server's certificate through the gateway; use dialback or keep
--- s2s on report mode until your deployment is tested.
+-- Prosody sees unencrypted connections from the gateway. If it demanded
+-- encryption on them, nobody could log in. These settings are only safe while
+-- "interfaces" is loopback.
+c2s_require_encryption = false
+s2s_require_encryption = false
+allow_unencrypted_plain_auth = true
+-- s2s certificate authentication cannot see the remote server's certificate
+-- through the gateway: use dialback (the "dialback" module).
+s2s_secure_auth = false
+-- s2s_require_encryption also covers the connections Prosody opens itself.
+-- Those don't go through pqcgate.

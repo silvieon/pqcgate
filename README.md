@@ -38,9 +38,8 @@ TLS on both sides passes the check; only a client that verifies the server's
 certificate stops that. See [Limitations](#limitations).
 
 > **Status: beta (`v0.2.0-beta.6`).** It has been tested against real Postfix,
-> Dovecot, BIND, Unbound and MIT Kerberos, and the attack bench passes. It has
-> not yet been run against real Prosody, OpenLDAP or strongSwan, and its
-> Windows arm64 build has never been run (see [Testing](#testing)).
+> Dovecot, BIND, Unbound, MIT Kerberos, Prosody, OpenLDAP and strongSwan, and the
+> attack bench passes. Its Windows arm64 build has never been run (see [Testing](#testing)).
 
 It's a single program with no OpenSSL dependency, plus an optional desktop app
 for [Windows](#windows-app-pqcgate-ui) and [Linux](#linux-app-pqcgate-ui).
@@ -276,7 +275,7 @@ Each adapter does three things. It handles the protocol's own STARTTLS step
 extended op `1.3.6.1.4.1.1466.20037`). It runs the TLS handshake itself, so the
 negotiated group is visible. Then it asks the shared core for a decision. The
 real server is only contacted once the session is allowed, and over loopback,
-optionally with a PROXY v1 header so it still sees the client's address. Before
+optionally with a PROXY protocol header so it still sees the client's address. Before
 TLS, the adapters add STARTTLS to the capability list (and `LOGINDISABLED` for
 IMAP when enforcing). After TLS, they remove it from the backend's answers.
 
@@ -822,16 +821,16 @@ CI (`.github/workflows/ci.yml`, GitHub Actions) runs on every push. As of
 - **Ubuntu 22.04 and 24.04:** the Go tests, the race detector, the panel's
   unit tests, real Postfix + Dovecot (23/23), and the GTK panel under Xvfb
   (25/25).
+- **Debian 13:** real Prosody 13.0 (client logins, and messages from another
+  Prosody), OpenLDAP 2.6 with `ldapsearch`, and two strongSwan 6.2 with and
+  without ML-KEM (19/19).
 
 Not tested:
-- **Real Prosody, OpenLDAP and strongSwan.** The XMPP, LDAP and IKEv2 adapters
-  were tested against protocol-accurate fakes and real Go TLS clients, not those
-  daemons.
 - **Real PKINIT.** The PKINIT check was tested with crafted AS-REQs carrying
   each key-agreement type, not a smart-card logon against a real KDC.
-- **IKEv2 and WireGuard attacks.** These are audits, not proxies, and testing
-  them needs a real strongSwan/WireGuard pair, so the bench has no attacks for
-  them.
+- **IKEv2 and WireGuard attacks.** These are audits, not proxies, so the bench
+  has no attacks for them. The WireGuard audit hasn't been run against a real
+  WireGuard interface.
 - arm64 on Windows: cross-compiled but not run. (The release workflow installs
   and starts the Linux arm64 packages.)
 - The Linux app's polkit steps (unlocking and saving the system config,
@@ -852,6 +851,11 @@ Not tested:
 - **SMTP:** CHUNKING/BINARYMIME aren't advertised. Outbound handles one
   destination domain per transaction, so set Postfix's recipient limit to 1 as
   in the snippet.
+- **XMPP between servers:** Prosody 13 offers other servers only classical key
+  exchange unless its config says otherwise, even with an OpenSSL that supports
+  ML-KEM. Expect to refuse most servers when you enforce `xmpp` on port 5269.
+- **LDAP clients may not show why they were refused.** OpenLDAP's tools only
+  say "Can't contact LDAP server"; the gateway's log has the reason.
 - **IKEv2 enforce** tears an SA down after it is established. The real fix is
   proposals that require ML-KEM (`deploy/strongswan/swanctl-pqc.conf`); the
   audit catches anything that slips through.

@@ -19,6 +19,20 @@ jobs:
       - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
       - run: GOOS=linux CGO_ENABLED=0 "$(go env GOPATH)/bin/govulncheck" ./...
       - run: GOOS=windows CGO_ENABLED=0 "$(go env GOPATH)/bin/govulncheck" ./...
+  real-daemons:
+    # XMPP, LDAP and IKEv2 against Prosody, OpenLDAP and strongSwan.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: {go-version-file: go.mod}
+      - run: |
+          d=$RUNNER_TEMP/pqc; mkdir -p $d
+          CGO_ENABLED=0 go build -o $d/pqcgate ./cmd/pqcgate
+          go run ./test/gencert $d
+          cp -r deploy test/integration/build-strongswan.sh test/integration/debian-xmpp-ldap-ipsec.sh $d/
+          sudo modprobe -a xfrm_user esp4 veth
+          docker run --rm --privileged -v $d:/opt/pqc:ro debian:13 bash -c "apt-get update -qq && bash /opt/pqc/build-strongswan.sh && bash /opt/pqc/debian-xmpp-ldap-ipsec.sh"
   test:
     strategy:
       fail-fast: false

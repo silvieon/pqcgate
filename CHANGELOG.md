@@ -16,6 +16,22 @@
   refused got a connection reset instead of the reason, at least on Windows.
 - **Long IMAP and POP3 sessions without TLS are no longer cut off.** In report
   mode they ended after 30 (IMAP) or 10 (POP3) minutes, even while in use.
+- **XMPP refusals include a stream ID,** so that Prosody shows the reason
+  instead of "Missing stream ID".
+
+### Prosody and OpenLDAP: check your setup
+
+These came up in the first tests against the real servers.
+
+- **Prosody:** the settings in `deploy/prosody` made Prosody 13 refuse every
+  login. They relied on `secure_interfaces`, which stock Prosody doesn't have.
+  Copy the new ones.
+- **OpenLDAP:** `backend_proxy_protocol: true` didn't work with slapd, which
+  only accepts version 2 of the PROXY protocol. `ldap` listeners now send
+  version 2, and the new `backend_proxy_version` (1 or 2) sets it for any
+  listener. If your LDAP server only accepts version 1, set it to 1.
+- **strongSwan:** `deploy/strongswan` now says which versions have ML-KEM.
+  Debian 13's doesn't.
 
 ### Windows
 
