@@ -1,0 +1,28 @@
+Architectures: amd64 arm64
+Codename: beta
+Components: main
+Date: Wed, 30 Dec 2026 17:07:54 +0000
+Description: pqcgate beta channel
+Label: pqcgate
+Origin: pqcgate
+Suite: beta
+MD5Sum:
+ 1ac683c3f159b6f33e2425a6100997dc             8500 main/binary-amd64/Packages
+ 0f962a569a7116b7969316b80e583c9b             2429 main/binary-amd64/Packages.gz
+ e219b9acf4db7fc59e0e24deb0b8de18             8500 main/binary-arm64/Packages
+ 73fa9f7ed8e044cadfe215d44d0eb091             2420 main/binary-arm64/Packages.gz
+SHA1:
+ 3407bcd87923ec8b9c4c5f02d2a4437b8d52771a             8500 main/binary-amd64/Packages
+ 0c1b734644526d62f36bb61e9bc904a409046893             2429 main/binary-amd64/Packages.gz
+ 89c2e0d485cb478568efd5d1df1dedaece233c96             8500 main/binary-arm64/Packages
+ 9de8c3cf4535ad1a185794baac8d7f29b775c627             2420 main/binary-arm64/Packages.gz
+SHA256:
+ dd066c76e850106704daa7043cd6321079464fb9f8c7efca2e6e9a64a092eda9             8500 main/binary-amd64/Packages
+ 58183498b86be3fac8ec67cb2274da08b1d60505054d2d8ef5447d00a6af738d             2429 main/binary-amd64/Packages.gz
+ 26dae2051813f37b1b4291cabbfbf0568ce567dc0adf35a467c92d0a715bbf2d             8500 main/binary-arm64/Packages
+ 113fe6763cd305de56d84c67613baebf627afd727a1203519c411caea4f6fafa             2420 main/binary-arm64/Packages.gz
+SHA512:
+ 2ae27b56101002986af41d4df7adf374a9be4770a971325dd949af6edf3aad12d158f72d07b5899172b9e40316fd517c276b786d90ce9d15a5c1be905d333211             8500 main/binary-amd64/Packages
+ 87a56cf302dd86c51234c17237c05cb8ad133ca61d53c3c6c1b7772b0905dad1417e0079b14ada7c3ec1787cb12a4eda43faca877bbd50105cdfb2ee1c42a01a             2429 main/binary-amd64/Packages.gz
+ 4402fd41963983dd01e5e355e0045e0009cb528cc4e4cb93959fe8da96eff148850e486a432e3d9b30e0e1748ea383becb68d2cf88152533208c173e8f1e5b8d             8500 main/binary-arm64/Packages
+ 3d7d6db726693ed0df38dde3484a2ba237078347ca519326c8bcf645be28d70589ace7d9ebd816da921159f7918d01a2ba7d1982a43e445d3052834b72148b5e             2420 main/binary-arm64/Packages.gz

@@ -1,0 +1,41 @@
+{
+  "version": "0.2.0-beta.7",
+  "description": "Gateway that refuses sessions not on a post-quantum (hybrid ML-KEM) channel",
+  "homepage": "https://github.com/silvieon/pqcgate",
+  "license": "Apache-2.0",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/silvieon/pqcgate/releases/download/v0.2.0-beta.7/pqcgate-0.2.0-beta.7-windows-amd64.zip",
+      "hash": "51a66033d55f388f7042bcce5cded8af849ac6df5aaa3317b83c337be683fb3c",
+      "extract_dir": "pqcgate-0.2.0-beta.7-windows-amd64"
+    },
+    "arm64": {
+      "url": "https://github.com/silvieon/pqcgate/releases/download/v0.2.0-beta.7/pqcgate-0.2.0-beta.7-windows-arm64.zip",
+      "hash": "6b4dc9a329a30143f46b6c7023df697e9927aa2388434a1168a51f99b08a95d2",
+      "extract_dir": "pqcgate-0.2.0-beta.7-windows-arm64"
+    }
+  },
+  "bin": [
+    "pqcgate.exe",
+    "pqcgate-ui.exe"
+  ],
+  "shortcuts": [
+    [
+      "pqcgate-ui.exe",
+      "PQC Gate"
+    ]
+  ],
+  "pre_uninstall": [
+    "if ($cmd -eq 'uninstall') {",
+    "  $run = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+    "  $v = (Get-ItemProperty $run -Name 'PQC Gate' -ErrorAction SilentlyContinue).'PQC Gate'",
+    "  if ($v -like '*\\apps\\pqcgate\\*') { Remove-ItemProperty $run -Name 'PQC Gate' }",
+    "}"
+  ],
+  "notes": [
+    "Open PQC Gate from the Start menu: its setup assistant writes a config and installs the service.",
+    "Or from an elevated shell:",
+    "  pqcgate service install -c C:\\ProgramData\\pqcgate\\pqcgate.yaml",
+    "Example config: $dir\\deploy\\pqcgate.example.yaml. Or use $dir\\install.ps1 for a full service install."
+  ]
+}
