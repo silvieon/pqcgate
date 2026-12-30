@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.6 (2026-12-30)
+## Unreleased
 
 ### Gateway
 
@@ -29,7 +29,7 @@
 - The README explains the firewall rule that other machines need to reach the
   gateway.
 
-## Unreleased
+## 0.2.0-beta.6 (2026-12-30)
 
 ### Security
 
