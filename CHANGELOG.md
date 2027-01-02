@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Dovecot 2.4 (Debian 13):** Dovecot refused to start with our
+  `deploy/dovecot/99-pqcgate.conf`, because 2.4 renamed settings that it uses.
+  Use the new `99-pqcgate-2.4.conf` instead. Dovecot 2.3 setups don't change.
+
 ## 0.2.0-beta.7 (2026-12-30)
 
 ### Gateway

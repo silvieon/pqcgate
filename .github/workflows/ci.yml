@@ -20,6 +20,7 @@ jobs:
       - run: GOOS=linux CGO_ENABLED=0 "$(go env GOPATH)/bin/govulncheck" ./...
       - run: GOOS=windows CGO_ENABLED=0 "$(go env GOPATH)/bin/govulncheck" ./...
   real-daemons:
+    # Debian 13: mail against Postfix and Dovecot 2.4 (Ubuntu has 2.3), then
     # XMPP, LDAP and IKEv2 against Prosody, OpenLDAP and strongSwan.
     runs-on: ubuntu-24.04
     steps:
@@ -29,9 +30,11 @@ jobs:
       - run: |
           d=$RUNNER_TEMP/pqc; mkdir -p $d
           CGO_ENABLED=0 go build -o $d/pqcgate ./cmd/pqcgate
+          CGO_ENABLED=0 go build -o $d/pqctest ./test/pqctest
           go run ./test/gencert $d
-          cp -r deploy test/integration/build-strongswan.sh test/integration/debian-xmpp-ldap-ipsec.sh $d/
+          cp -r deploy test/integration/ubuntu.sh test/integration/build-strongswan.sh test/integration/debian-xmpp-ldap-ipsec.sh $d/
           sudo modprobe -a xfrm_user esp4 veth
+          docker run --rm -v $d:/opt/pqc:ro debian:13 bash -c "apt-get update -qq && bash /opt/pqc/ubuntu.sh"
           docker run --rm --privileged -v $d:/opt/pqc:ro debian:13 bash -c "apt-get update -qq && bash /opt/pqc/build-strongswan.sh && bash /opt/pqc/debian-xmpp-ldap-ipsec.sh"
   test:
     strategy:

@@ -696,8 +696,11 @@ loaded on top. The classes are listed at the top of `style.css`.
 2. Postfix: apply `deploy/postfix/*.snippet`. smtpd moves to 127.0.0.1:2525
    with `smtpd_upstream_proxy_protocol=haproxy`, and outbound mail goes to the
    gateway with `pqcgate_destination_recipient_limit = 1`.
-3. Dovecot: copy `deploy/dovecot/99-pqcgate.conf` (loopback listeners with
-   `haproxy = yes`).
+3. Dovecot: copy the file for your version (`dovecot --version`) to
+   `/etc/dovecot/conf.d/`: `deploy/dovecot/99-pqcgate-2.4.conf` for 2.4 and
+   later, which Debian 13 has, or `deploy/dovecot/99-pqcgate.conf` for 2.3. It
+   sets up loopback listeners with `haproxy = yes`. With the wrong one, Dovecot
+   doesn't start; `doveconf -n` shows the error.
 4. Run `pqcgate check -c /etc/pqcgate/pqcgate.yaml`, then
    `systemctl enable --now pqcgate` (or `sudo ./install.sh --start` from the
    archive).
@@ -807,6 +810,7 @@ What was run, and the results in `docs/test-results/`:
 | Linux host | an independent client (Python + OpenSSL 3.5.9) against the gateway | hybrid accepted; X25519 and P-256 refused; a Postfix-3.11-style client (supports hybrid, sends only an X25519 key share) was moved onto X25519MLKEM768 by a HelloRetryRequest |
 | Ubuntu 24.04 container | **real Postfix 3.8 + Dovecot 2.3.21** behind the gateway; inbound, outbound via Postfix, IMAP, POP3, reload, allowlist, schedule; `openssl s_client` (3.0, classical only) as a real legacy client | 23/23 |
 | Ubuntu 22.04 container | the same with Postfix 3.6.4 + Dovecot 2.3.16 | 23/23 |
+| Debian 13 | the same with Postfix 3.10.13 + Dovecot 2.4.1; the legacy client is `openssl s_client` 3.5 limited to P-256 | 23/23 |
 | Ubuntu 24.04 and 22.04 containers | **real BIND 9 + Unbound** (zone signed with ECDSAP256SHA256) and **real MIT Kerberos KDC + kinit** behind the gateway, report/enforce/allowlist, and `pqcadv` etype downgrade against real kinit | 12/12 each |
 | Ubuntu 24.04 (GTK 4.14) and 22.04 (GTK 4.6) containers, Xvfb | **GTK panel** driving the real widgets against a running gateway (switch change, global-switch confirmation, allowlist add, log preset, save → `pqcgate check` → reload, verified via the status endpoint; comments kept); dark theme + `ui.css`; **XDG lookup** (`~/.config`, `XDG_CONFIG_HOME`, `XDG_CONFIG_DIRS`, `PQCGATE_CONFIG`); **log reduction on the live log** (40 passes → 1 summary of 40, level warn, sampling 1-in-5, rate limit with `log_dropped`, log off with counters still moving) | 25/25 each |
 | Debian 12, Debian 13, Rocky 9, Fedora 42, Alpine 3.22, Ubuntu 24.04/22.04 containers | static binary: full Go test suite + inbound/outbound smoke test | 14/14 each |

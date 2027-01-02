@@ -1,7 +1,7 @@
 #!/bin/bash
-# Integration test on Ubuntu with real Postfix and Dovecot behind pqcgate.
+# Integration test on Ubuntu or Debian with real Postfix and Dovecot behind pqcgate.
 # Expects /opt/pqc/{pqcgate,pqctest} and /opt/pqc/deploy (the repo's deploy dir).
-# Run as root inside a fresh ubuntu container (packages must be installable).
+# Run as root inside a fresh ubuntu or debian container (packages must be installable).
 set -u
 PASS=0; FAIL=0
 ok()   { echo "PASS: $*"; PASS=$((PASS+1)); }
@@ -33,9 +33,13 @@ postfix check || bad "postfix check"
 postfix start >/dev/null 2>&1
 
 # --- Dovecot behind the gateway ---
-cp $B/deploy/dovecot/99-pqcgate.conf /etc/dovecot/conf.d/99-pqcgate.conf
-sed -i 's/^ssl = .*/ssl = no/' /etc/dovecot/conf.d/10-ssl.conf
-echo "mail_location = mbox:~/mail:INBOX=/var/mail/%u" > /etc/dovecot/conf.d/98-mail.conf
+# 2.4 renamed settings, so it has its own file. Its packages already use the
+# mbox in /var/mail.
+case $(dovecot --version) in
+  2.3.*) cp $B/deploy/dovecot/99-pqcgate.conf /etc/dovecot/conf.d/
+         echo "mail_location = mbox:~/mail:INBOX=/var/mail/%u" > /etc/dovecot/conf.d/98-mail.conf ;;
+  *)     cp $B/deploy/dovecot/99-pqcgate-2.4.conf /etc/dovecot/conf.d/ ;;
+esac
 dovecot || bad "dovecot start"
 
 # --- Fake remote MXs for outbound ---
@@ -77,8 +81,8 @@ echo "--- SMTP inbound, enforce ---"
 check "PQC sender delivered to Postfix"        $B/pqctest send -groups pqc -expect 250
 check "classical sender refused (454)"         $B/pqctest send -groups classical -expect 454
 check "plaintext sender refused (530)"         $B/pqctest send -plain -expect 530
-# A real legacy client: Ubuntu's OpenSSL has no ML-KEM, so it can only do classical groups.
-o=$(printf 'EHLO legacy\r\nQUIT\r\n' | timeout 10 openssl s_client -quiet -starttls smtp -connect 127.0.0.1:25 2>/dev/null)
+# A real legacy client. OpenSSL before 3.5 has no ML-KEM; -groups makes newer ones act the same.
+o=$(printf 'EHLO legacy\r\nQUIT\r\n' | timeout 10 openssl s_client -quiet -groups P-256 -starttls smtp -connect 127.0.0.1:25 2>/dev/null)
 if echo "$o" | grep -q '^454 4.7.0 PQC-secured channel required'; then ok "openssl $(openssl version | cut -d' ' -f2) s_client refused: $(echo "$o" | grep -m1 ^454 | cut -c1-90)"; else bad "openssl s_client: $o"; fi
 sleep 1
 if grep -q "X-PQC-Gate: verdict=pass; tls=TLSv1.3; group=X25519MLKEM768" /var/mail/alice 2>/dev/null; then ok "mailbox has trace header verdict=pass group=X25519MLKEM768"; else bad "trace header in /var/mail/alice"; ls -la /var/mail; tail -5 /var/log/postfix.log; fi
@@ -89,7 +93,7 @@ check "IMAP PQC login + SELECT"   $B/pqctest imap -groups pqc -expect ok
 check "IMAP classical refused"    $B/pqctest imap -groups classical -expect bye
 check "POP3 PQC login + STAT"     $B/pqctest pop3 -groups pqc -expect ok
 check "POP3 classical refused"    $B/pqctest pop3 -groups classical -expect err
-o=$(printf 'a1 LOGIN alice secret\r\n' | timeout 10 openssl s_client -quiet -starttls imap -connect 127.0.0.1:143 2>/dev/null)
+o=$(printf 'a1 LOGIN alice secret\r\n' | timeout 10 openssl s_client -quiet -groups P-256 -starttls imap -connect 127.0.0.1:143 2>/dev/null)
 if echo "$o" | grep -q 'BYE \[PRIVACYREQUIRED\]'; then ok "openssl s_client IMAP refused before LOGIN"; else bad "openssl imap: $o"; fi
 if grep -q "alice" /var/log/syslog 2>/dev/null; then :; fi
 
