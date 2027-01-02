@@ -35,7 +35,7 @@ ui/                 Linux app pqcgate-ui: Python 3 + PyGObject, GTK 4 + libadwai
 test/pqctest/       test clients/servers (vulnerable servers for the bench, SMTP sender, ...)
 test/gencert/       writes a throwaway test certificate and key
 test/bench/         attack bench: Dockerfile + gw.yaml + backend.sh + bench.sh
-test/integration/   ubuntu.sh (Postfix+Dovecot), ubuntu-dns-krb.sh (BIND+Unbound+MIT KDC),
+test/integration/   ubuntu.sh (Postfix+Dovecot, also on Debian), ubuntu-dns-krb.sh (BIND+Unbound+MIT KDC),
                     debian-xmpp-ldap-ipsec.sh (Prosody+OpenLDAP+strongSwan),
                     ui-gtk.sh (Linux app under Xvfb), smoke.sh (any distro),
                     wine.sh (Windows build under Wine), windows.ps1 (real Windows host)
